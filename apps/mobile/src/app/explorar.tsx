@@ -1,52 +1,45 @@
 import { router } from "expo-router";
-import { useState } from "react";
-import { catalog, logout } from "../data";
-import {
-  Screen,
-  Label,
-  Heading,
-  Copy,
-  Action,
-  useAccount,
-  useLoad,
-  Pending,
-} from "../ui";
+
+import { Pressable, Text, View } from "react-native";
+import { catalog } from "../data";
+import { Poster } from "../poster";
+import { Screen, Heading, Label, Copy, useLoad, Pending, paper } from "../ui";
 export default function Explorar() {
-  const { setReal } = useAccount(),
-    [error, setError] = useState("");
   const load = useLoad(catalog);
   return (
-    <Screen>
+    <Screen scrollsChildToFocus={false}>
       <Heading>Explorar</Heading>
-
-      <Action
-        title="Sair da conta"
-        onPress={async () => {
-          try {
-            await logout();
-            setReal(false);
-            router.replace("/");
-          } catch (e) {
-            setError((e as Error).message);
-          }
-        }}
-      />
-      {!!error && <Copy>{error}</Copy>}
       <Label>CATÁLOGO</Label>
       {load.data ? (
-        load.data.length ? (
-          load.data.map((t) => (
-            <Action
-              key={t.id}
-              title={t.name + "  ·  " + t.year}
-              onPress={() =>
-                router.push({ pathname: "/obra", params: { id: t.id } })
-              }
-            />
-          ))
-        ) : (
-          <Copy>Nenhuma obra disponível.</Copy>
-        )
+        <>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              rowGap: 20,
+            }}
+          >
+            {load.data.map((t) => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.name}
+                key={t.id}
+                style={{ width: "48%", gap: 5 }}
+                onPress={() =>
+                  router.push({ pathname: "/obra", params: { id: t.id } })
+                }
+              >
+                <Poster title={t} />
+                <Text style={{ color: paper, fontSize: 17, fontWeight: "700" }}>
+                  {t.name}
+                </Text>
+                <Copy>{t.year}</Copy>
+              </Pressable>
+            ))}
+          </View>
+          {!load.data.length && <Copy>Nenhuma obra disponível.</Copy>}
+        </>
       ) : (
         <Pending {...load} />
       )}

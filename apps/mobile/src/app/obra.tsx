@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { Image } from "react-native";
+import { Poster } from "../poster";
 import { useCallback } from "react";
-import { detail, defaultSeries } from "../data";
+import { detail } from "../data";
 import { Screen, Heading, Label, Copy, Action, useLoad, Pending } from "../ui";
 export default function Obra() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -15,17 +15,7 @@ export default function Obra() {
             {title.anime ? "ANIME" : title.format === "tv" ? "SÉRIE" : "FILME"}{" "}
             · {title.year}
           </Label>
-          {id === defaultSeries && (
-            <Image
-              accessible={false}
-              source={require("../../assets/mare-alta.png")}
-              style={{
-                width: "100%",
-                aspectRatio: 900 / 350,
-                borderRadius: 14,
-              }}
-            />
-          )}
+          <Poster title={title} large />
           <Heading>{title.name}</Heading>
           <Copy>{title.summary}</Copy>
           {title.format === "tv" && (

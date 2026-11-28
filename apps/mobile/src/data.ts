@@ -8,6 +8,7 @@ export type Title = {
   name: string;
   year: string;
   summary: string;
+  poster: string | null;
 };
 export async function catalog(): Promise<Title[]> {
   return (await (await request("/api/v1/titles")).json()).items;
@@ -116,4 +117,51 @@ export async function register(email: string) {
     headers: { Origin: origin!, "Content-Type": "application/json" },
     body: JSON.stringify({ email: email.trim() }),
   });
+}
+
+export type ProfileDetails = {
+  name: string;
+  username: string;
+  bio: string;
+  avatar?: string | null;
+};
+export async function myProfile(): Promise<ProfileDetails> {
+  const { profile } = await (await request("/api/v1/me?summary=true")).json();
+  return profile ?? { name: "", username: "", bio: "" };
+}
+export async function updateProfile(profile: ProfileDetails) {
+  await request("/api/v1/me/profile", {
+    method: "PUT",
+    headers: { Origin: origin!, "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+}
+export type Activity = {
+  kind: "watched" | "rated" | "reviewed";
+  actor: { username: string; name: string };
+  title: string;
+  at: string;
+  rating: number | null;
+  review: string | null;
+  spoiler: boolean;
+};
+export async function friendsActivity(cursor?: string) {
+  const page: { items: Activity[]; next: string | null } = await (
+    await request(
+      "/api/v1/feed" + (cursor ? "?before=" + encodeURIComponent(cursor) : ""),
+    )
+  ).json();
+  const ids = [...new Set(page.items.map((i) => i.title))];
+  const works: Title[] = ids.length
+    ? await (
+        await request(
+          "/api/v1/title-batch?ids=" + encodeURIComponent(ids.join(",")),
+        )
+      ).json()
+    : [];
+  const byId = new Map(works.map((t) => [t.id, t]));
+  return {
+    next: page.next,
+    items: page.items.map((i) => ({ ...i, work: byId.get(i.title) })),
+  };
 }

@@ -1,9 +1,21 @@
+import { HolidayProvider, Lights, useHoliday } from "../holiday";
+import { ProfileContext, useProfileState } from "../profile";
+import { Footer } from "../footer";
+import { View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { onlineAvailable, session } from "../data";
 import { useEffect, useState } from "react";
-import { Account, ink, paper } from "../ui";
+import { Account, paper } from "../ui";
 export default function Layout() {
+  return (
+    <HolidayProvider>
+      <Navigation />
+    </HolidayProvider>
+  );
+}
+function Navigation() {
+  const { colors, enabled } = useHoliday();
   const [real, setReal] = useState(false);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -20,31 +32,54 @@ export default function Layout() {
       active = false;
     };
   }, []);
+  const profile = useProfileState(real);
   if (loading) return null;
   return (
     <Account.Provider value={{ real, setReal }}>
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerTitle: "Cena Aberta",
-          headerStyle: { backgroundColor: ink },
-          headerTintColor: paper,
-          contentStyle: { backgroundColor: ink },
-        }}
-      >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Protected guard={!real}>
-          <Stack.Screen name="boas-vindas" />
-          <Stack.Screen name="login" />
-          <Stack.Screen name="cadastro" />
-        </Stack.Protected>
-        <Stack.Protected guard={real}>
-          <Stack.Screen name="explorar" />
-          <Stack.Screen name="obra" />
-          <Stack.Screen name="temporadas" />
-          <Stack.Screen name="episodio" />
-        </Stack.Protected>
-      </Stack>
+      <ProfileContext.Provider value={profile}>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerTitle: "Cena Aberta",
+            headerStyle: { backgroundColor: colors.header },
+            headerBackground: enabled
+              ? () => (
+                  <View
+                    style={{
+                      flex: 1,
+                      justifyContent: "flex-end",
+                      backgroundColor: colors.header,
+                    }}
+                  >
+                    <Lights />
+                  </View>
+                )
+              : undefined,
+            headerTintColor: paper,
+            contentStyle: { backgroundColor: colors.bg },
+          }}
+        >
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Protected guard={!real}>
+            <Stack.Screen name="boas-vindas" />
+            <Stack.Screen name="login" />
+            <Stack.Screen name="cadastro" />
+          </Stack.Protected>
+          <Stack.Protected guard={real}>
+            <Stack.Screen name="explorar" />
+            <Stack.Screen name="noticias" />
+            <Stack.Screen name="resenhas" />
+            <Stack.Screen name="mural" />
+            <Stack.Screen name="perfil" />
+            <Stack.Screen name="meu-perfil" />
+            <Stack.Screen name="pagina-conta" />
+            <Stack.Screen name="obra" />
+            <Stack.Screen name="temporadas" />
+            <Stack.Screen name="episodio" />
+          </Stack.Protected>
+        </Stack>
+        {real && <Footer />}
+      </ProfileContext.Provider>
     </Account.Provider>
   );
 }

@@ -1,5 +1,6 @@
+import { useHoliday, Lights } from "../holiday";
 import Storage from "@react-native-async-storage/async-storage";
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Image,
@@ -32,41 +33,49 @@ const steps = [
 ];
 
 function Preview({ step }: { step: number }) {
+  const { enabled, colors } = useHoliday();
   return (
     <View
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       aria-hidden
-      style={s.preview}
+      style={[s.preview, enabled && { backgroundColor: colors.panel }]}
     >
-      <Image
-        source={require("../../assets/mare-alta.png")}
-        resizeMode="cover"
-        style={s.art}
-      />
       {step === 0 ? (
-        <View style={s.posterCaption}>
-          <Text style={s.micro}>SÉRIE · 2025</Text>
-          <Text style={s.posterTitle}>Maré Alta</Text>
+        <View style={s.filmstrip}>
+          {[0, 1, 2].map((frame) => (
+            <View key={frame} style={s.frame}>
+              <View style={s.perforation} />
+              <View style={s.cell}>
+                {frame === 1 && (
+                  <Image
+                    source={require("../../assets/icon.png")}
+                    style={s.mark}
+                  />
+                )}
+              </View>
+              <View style={s.perforation} />
+            </View>
+          ))}
         </View>
       ) : (
-        <View style={s.panel}>
+        <View style={[s.panel, enabled && { backgroundColor: colors.header }]}>
           <Text style={s.micro}>
-            {step === 1 ? "MARÉ ALTA" : "T1 · EPISÓDIO 1"}
+            {step === 1 ? "TEMPORADAS" : "T1 · EPISÓDIO 1"}
           </Text>
           <Text style={s.panelTitle}>
-            {step === 1 ? "Temporada 1" : "Piloto"}
+            {step === 1 ? "Temporada 1" : "Minha nota"}
           </Text>
           {step === 1 ? (
             <>
               <View style={s.row}>
                 <Text style={s.number}>01</Text>
-                <Text style={s.item}>Piloto</Text>
+                <Text style={s.item}>Episódio 1</Text>
               </View>
               <View style={s.row}>
                 <Text style={s.number}>02</Text>
-                <Text style={s.item}>Segundo episódio</Text>
+                <Text style={s.item}>Episódio 2</Text>
               </View>
             </>
           ) : (
@@ -84,15 +93,17 @@ function Preview({ step }: { step: number }) {
 }
 
 export default function Onboarding() {
+  const { colors } = useHoliday();
   const { real } = useAccount();
-  const { rever } = useLocalSearchParams<{ rever?: string }>();
   const [seen, setSeen] = useState<boolean | null>(null);
   const [step, setStep] = useState(0);
   useEffect(() => {
     let active = true;
     Storage.getItem(completionKey)
       .then((value) => {
-        if (active) setSeen(value === "1");
+        if (!active) return;
+        setSeen(value === "1");
+        if (value !== "1") return Storage.setItem(completionKey, "1");
       })
       .catch(() => {
         if (active) setSeen(false);
@@ -117,23 +128,19 @@ export default function Onboarding() {
   }
   if (real) return <Redirect href="/explorar" />;
   if (seen === null) return null;
-  if (seen && rever !== "1") return <Redirect href="/boas-vindas" />;
+  if (seen) return <Redirect href="/boas-vindas" />;
   const current = steps[step];
   return (
-    <SafeAreaView style={s.screen}>
+    <SafeAreaView style={[s.screen, { backgroundColor: colors.bg }]}>
+      <Lights />
       <ScrollView contentContainerStyle={s.content}>
-        <View style={s.top}>
-          <View style={s.brand}>
-            <Image
-              accessible={false}
-              source={require("../../assets/icon.png")}
-              style={s.logo}
-            />
-            <Text style={s.wordmark}>Cena Aberta</Text>
-          </View>
-          <Pressable accessibilityRole="button" onPress={finish} style={s.link}>
-            <Text style={s.linkText}>Pular tour</Text>
-          </Pressable>
+        <View style={s.brand}>
+          <Image
+            accessible={false}
+            source={require("../../assets/icon.png")}
+            style={s.logo}
+          />
+          <Text style={s.wordmark}>Cena Aberta</Text>
         </View>
         <View style={s.story}>
           <View
@@ -230,11 +237,6 @@ const s = StyleSheet.create({
     paddingVertical: 16,
     gap: 24,
   },
-  top: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
   brand: { flexDirection: "row", alignItems: "center", gap: 8 },
   logo: { width: 34, height: 34 },
   wordmark: { fontSize: 18, fontWeight: "800", color: paper },
@@ -246,20 +248,34 @@ const s = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#2c2431",
     minHeight: 236,
-    justifyContent: "flex-end",
+    justifyContent: "center",
     padding: 18,
     marginBottom: 10,
   },
-  art: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
-  posterCaption: {
-    alignSelf: "flex-start",
-    backgroundColor: "#1b1c29",
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 3,
+  filmstrip: { flexDirection: "row", gap: 6, transform: [{ rotate: "-7deg" }] },
+  frame: {
+    flex: 1,
+    alignItems: "center",
+    backgroundColor: "#353744",
+    padding: 6,
+    gap: 5,
+    borderRadius: 5,
   },
-  posterTitle: { fontSize: 30, fontWeight: "800", color: paper },
+  cell: {
+    width: "100%",
+    height: 82,
+    borderRadius: 3,
+    backgroundColor: ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  perforation: {
+    height: 4,
+    width: "50%",
+    backgroundColor: "#85818a",
+    borderRadius: 2,
+  },
+  mark: { width: 52, height: 52 },
   micro: { color: gold, letterSpacing: 2, fontWeight: "700", fontSize: 12 },
   panel: { backgroundColor: "#1b1e29", borderRadius: 14, padding: 16, gap: 8 },
   panelTitle: { color: paper, fontSize: 22, fontWeight: "700" },

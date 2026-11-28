@@ -1,3 +1,4 @@
+import { useHoliday } from "../holiday";
 import { useLocalSearchParams } from "expo-router";
 import { useState, useCallback } from "react";
 import { View, Pressable, Text } from "react-native";
@@ -10,11 +11,11 @@ import {
   Copy,
   useLoad,
   Pending,
-  gold,
   ink,
   paper,
 } from "../ui";
 export default function Episode() {
+  const { enabled, colors } = useHoliday();
   const {
       s,
       e,
@@ -82,7 +83,12 @@ export default function Episode() {
                   padding: 12,
                   minWidth: 48,
                   alignItems: "center",
-                  backgroundColor: n === selected ? gold : "#282d39",
+                  backgroundColor:
+                    n === selected
+                      ? colors.accent
+                      : enabled
+                        ? colors.panel
+                        : "#282d39",
                   borderRadius: 10,
                 }}
               >
