@@ -207,14 +207,7 @@ export default function Conta() {
           )}
           {(mode === "login" || token) && (
             <div className="account-password">
-              <div className="account-password-label">
-                <label htmlFor="account-password">Senha</label>
-                {mode === "login" && (
-                  <button type="button" className="account-signin-link" onClick={() => change("reset")} disabled={busy}>
-                    Esqueci a senha
-                  </button>
-                )}
-              </div>
+              <label htmlFor="account-password">Senha</label>
               <input
                 id="account-password"
                 name="password"
@@ -224,6 +217,11 @@ export default function Conta() {
                 maxLength={72}
                 required
               />
+              {mode === "login" && !token && (
+                <button type="button" className="account-signin-link" onClick={() => change("reset")} disabled={busy}>
+                  Esqueci minha senha
+                </button>
+              )}
             </div>
           )}
           {token && (
