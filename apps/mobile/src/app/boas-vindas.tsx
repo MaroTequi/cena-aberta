@@ -1,6 +1,6 @@
 import { origin, onlineAvailable } from "../data";
 import { Redirect, router } from "expo-router";
-import { Image, Pressable, Text, View, Platform, Linking } from "react-native";
+import { Pressable, Text, View, Platform, Linking } from "react-native";
 
 import {
   Action,
@@ -53,7 +53,7 @@ export default function Landing() {
       </View>
       <Pressable
         accessibilityRole="button"
-        onPress={() => openAccount(true)}
+        onPress={() => openAccount(false)}
         style={({ pressed }) => ({
           backgroundColor: gold,
           opacity: pressed ? 0.8 : 1,
@@ -63,30 +63,10 @@ export default function Landing() {
         })}
       >
         <Text style={{ color: ink, fontSize: 17, fontWeight: "700" }}>
-          Criar conta
+          Entrar
         </Text>
       </Pressable>
-      <Action
-        title="Entrar com minha conta"
-        onPress={() => openAccount(false)}
-      />
-      <Image
-        source={require("../../assets/mare-alta.png")}
-        accessible={false}
-        resizeMode="cover"
-        style={{
-          width: "100%",
-          aspectRatio: 2.5,
-          borderRadius: 14,
-          marginTop: 8,
-        }}
-      />
-      <Action
-        title="Rever apresentação"
-        onPress={() =>
-          router.replace({ pathname: "/", params: { rever: "1" } })
-        }
-      />
+      <Action title="Criar conta" onPress={() => openAccount(true)} />
     </Screen>
   );
 }

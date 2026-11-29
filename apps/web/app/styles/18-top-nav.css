@@ -16,6 +16,7 @@
 
 @media (min-width: 651px) {
   .top .nav {
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
     min-height: 64px;
   }
   .top .nav > nav {
@@ -57,6 +58,18 @@
   }
 }
 
+@media (min-width: 651px) and (max-width: 800px) {
+  .top .nav:not(:has(.account-signed-in)) > nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-bottom: 4px;
+  }
+  .top .nav:not(:has(.account-signed-in)) > .account {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
 /* Com sessão, em qualquer largura de computador: na linha de cima a logo, a busca e a conta; na de baixo,
    os links de navegação. */
 @media (min-width: 651px) {
@@ -82,7 +95,7 @@
   .top .nav:has(.account-signed-in) > nav {
     grid-column: 1/-1;
     grid-row: 2;
-    justify-content: flex-start;
+    justify-content: center;
     border-top: 1px solid var(--line);
     margin-top: 6px;
     padding-block: 3px;
@@ -195,6 +208,10 @@
 
 /* No celular os atalhos seguem o mesmo padrão: texto discreto e o item atual em destaque. */
 @media (max-width: 650px) {
+  .top .nav > nav {
+    justify-content: center;
+    column-gap: clamp(4px, 2vw, 12px);
+  }
   .top .nav > nav > .room-nav-link {
     color: var(--muted);
   }

@@ -20,11 +20,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
   return (
     <App
       monthlyReviews={
-        !session?.actor && (
-          <Suspense fallback={<p role="status">Carregando resenhas…</p>}>
-            <MonthlyReviews />
-          </Suspense>
-        )
+        <Suspense fallback={<p role="status">Carregando resenhas…</p>}>
+          <MonthlyReviews viewer={session?.actor} linkToPage />
+        </Suspense>
       }
       exploreNews={
         <Suspense fallback={<p role="status">Carregando notícias…</p>}>

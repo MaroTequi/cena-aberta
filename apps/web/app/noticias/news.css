@@ -1,5 +1,6 @@
 .news-page {
   max-width: 880px;
+  margin-inline: auto;
   padding-block: clamp(24px, 6vw, 64px);
 }
 .news-page h1 {

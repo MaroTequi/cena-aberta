@@ -1,5 +1,14 @@
+import { useHoliday } from "./holiday";
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View, TextInput } from "react-native";
+import {
+  Image,
+  type ImageSourcePropType,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  TextInput,
+} from "react-native";
 export const Account = createContext({
   real: false,
   setReal: (_value: boolean) => {},
@@ -8,11 +17,16 @@ export const useAccount = () => useContext(Account);
 export const gold = "#ffca77",
   ink = "#12151c",
   paper = "#f5f1e8";
-export function Screen({ children }: React.PropsWithChildren) {
+export function Screen({
+  children,
+  scrollsChildToFocus,
+}: React.PropsWithChildren<{ scrollsChildToFocus?: boolean }>) {
+  const { colors } = useHoliday();
   return (
     <ScrollView
+      scrollsChildToFocus={scrollsChildToFocus}
       keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: ink }}
+      style={{ backgroundColor: colors.bg }}
       contentContainerStyle={{
         padding: 22,
         gap: 16,
@@ -56,39 +70,60 @@ export function Action({
   title,
   onPress,
   disabled = false,
+  icon,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
+  icon?: ImageSourcePropType;
 }) {
+  const { colors } = useHoliday();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        backgroundColor: pressed ? "#373138" : "#222733",
-        borderColor: "#454955",
+        backgroundColor: pressed ? colors.pressed : colors.panel,
+        borderColor: colors.border,
         borderWidth: 1,
         padding: 15,
         borderRadius: 12,
+        ...(icon
+          ? {
+              flexDirection: "row" as const,
+              alignItems: "center" as const,
+              gap: 12,
+            }
+          : {}),
         opacity: disabled ? 0.5 : 1,
       })}
     >
-      <Text style={{ color: paper, fontWeight: "700", fontSize: 17 }}>
+      {icon && (
+        <Image
+          accessible={false}
+          source={icon}
+          style={{ width: 22, height: 22, tintColor: colors.accent }}
+        />
+      )}
+      <Text
+        style={{ color: paper, fontWeight: "700", fontSize: 17, flexShrink: 1 }}
+      >
         {title}
       </Text>
     </Pressable>
   );
 }
 export function Field(props: React.ComponentProps<typeof TextInput>) {
+  const { colors } = useHoliday();
   return (
     <TextInput
       autoCapitalize="none"
       placeholderTextColor="#a6a9b3"
       style={{
-        backgroundColor: "#222733",
+        backgroundColor: colors.panel,
         color: paper,
         padding: 14,
         borderRadius: 10,
@@ -97,7 +132,7 @@ export function Field(props: React.ComponentProps<typeof TextInput>) {
     />
   );
 }
-export function useLoad<T>(get: () => Promise<T>) {
+export function useLoad<T>(get: () => Promise<T>, enabled = true) {
   const [attempt, retry] = useState(0),
     [state, set] = useState<{
       data?: T;
@@ -107,6 +142,7 @@ export function useLoad<T>(get: () => Promise<T>) {
     }>({});
   useEffect(() => {
     let current = true;
+    if (!enabled) return;
     get().then(
       (data) => {
         if (current) set({ data, get, attempt });
@@ -119,7 +155,7 @@ export function useLoad<T>(get: () => Promise<T>) {
     return () => {
       current = false;
     };
-  }, [get, attempt]);
+  }, [get, attempt, enabled]);
   return {
     ...(state.get === get && state.attempt === attempt ? state : {}),
     retry: () => retry((n) => n + 1),

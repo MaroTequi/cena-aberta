@@ -83,7 +83,7 @@ function ReviewStars({ rating }: { rating: number }) {
   );
 }
 
-export async function MonthlyReviews({ viewer }: { viewer?: string }) {
+export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: string; linkToPage?: boolean }) {
   let entries: Entry[] | null;
   try {
     entries = await latest(viewer);
@@ -92,7 +92,7 @@ export async function MonthlyReviews({ viewer }: { viewer?: string }) {
   }
   return (
     <section className="panel" aria-labelledby="monthly-reviews-heading">
-      <h2 id="monthly-reviews-heading">Resenhas</h2>
+      <h2 id="monthly-reviews-heading">{linkToPage ? <a href="/resenhas">Resenhas</a> : "Resenhas"}</h2>
       {entries === null ? (
         <p role="status">Não foi possível carregar as resenhas agora.</p>
       ) : entries.length === 0 ? (

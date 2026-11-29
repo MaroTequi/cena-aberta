@@ -666,6 +666,7 @@ export function App({
                   </section>
                   {tab === "all" && !search && (
                     <>
+                      {monthlyReviews}
                       <WatchGuides />
                       {exploreNews}
                     </>

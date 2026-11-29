@@ -1,59 +1,187 @@
-import { router } from "expo-router";
-import { useState } from "react";
+import { useHoliday } from "../holiday";
+
+import { useRef, useState } from "react";
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { login } from "../data";
-import { Screen, Heading, Copy, Action, Field, useAccount } from "../ui";
+import { Heading, Screen, gold, ink, paper, useAccount } from "../ui";
+
 export default function Login() {
-  const { setReal } = useAccount(),
-    [email, setEmail] = useState(""),
-    [password, setPassword] = useState(""),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+  const { colors, enabled } = useHoliday();
+  const { setReal } = useAccount();
+  const [email, setEmail] = useState(""),
+    [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [focused, setFocused] = useState<"email" | "password" | null>(null);
+  const passwordField = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const disabled = busy || !email.trim() || !password;
+
   async function submit() {
-    if (busy || !email.trim() || !password) return;
+    if (disabled) return;
+    Keyboard.dismiss();
     setBusy(true);
     setError("");
     try {
-      await login(email, password);
+      await login(email.trim(), password);
       setReal(true);
-      router.replace("/");
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
+
   return (
     <Screen>
-      <Heading>Entrar</Heading>
-      <Field
-        accessibilityLabel="E-mail"
-        placeholder="E-mail"
-        keyboardType="email-address"
-        autoComplete="email"
-        value={email}
-        onChangeText={setEmail}
-      />
-      <Field
-        accessibilityLabel="Senha"
-        placeholder="Senha"
-        autoComplete="current-password"
-        onSubmitEditing={submit}
-        returnKeyType="go"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
-      <Action
-        title={busy ? "Entrando…" : "Entrar"}
-        disabled={busy || !email || !password}
-        onPress={submit}
-      />
-      {!!error && <Copy>{error}</Copy>}
-      <Action
-        title="Criar conta"
-        disabled={busy}
-        onPress={() => router.replace("/cadastro")}
-      />
+      <View style={s.intro}>
+        <View style={s.accent} />
+        <Heading>Entrar</Heading>
+      </View>
+      <View
+        style={[
+          s.form,
+          enabled && {
+            backgroundColor: colors.panel,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        <View style={s.group}>
+          <Text style={s.label}>E-mail</Text>
+          <TextInput
+            accessibilityLabel="E-mail"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            keyboardType="email-address"
+            returnKeyType="next"
+            submitBehavior="submit"
+            placeholder="voce@exemplo.com"
+            placeholderTextColor="#9299a8"
+            editable={!busy}
+            value={email}
+            onChangeText={setEmail}
+            onFocus={() => setFocused("email")}
+            onBlur={() => setFocused(null)}
+            onSubmitEditing={() => passwordField.current?.focus()}
+            style={[
+              s.input,
+              s.border,
+              enabled && { backgroundColor: colors.bg },
+              focused === "email" && s.focused,
+            ]}
+          />
+        </View>
+        <View style={s.group}>
+          <Text style={s.label}>Senha</Text>
+          <View
+            style={[
+              s.password,
+              s.border,
+              enabled && { backgroundColor: colors.bg },
+              focused === "password" && s.focused,
+            ]}
+          >
+            <TextInput
+              ref={passwordField}
+              accessibilityLabel="Senha"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              secureTextEntry={!visible}
+              returnKeyType="go"
+              placeholder="Sua senha"
+              placeholderTextColor="#9299a8"
+              editable={!busy}
+              value={password}
+              onChangeText={setPassword}
+              onSubmitEditing={submit}
+              onFocus={() => setFocused("password")}
+              onBlur={() => setFocused(null)}
+              style={[s.input, s.flex]}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={visible ? "Ocultar senha" : "Mostrar senha"}
+              onPress={() => setVisible(!visible)}
+              style={s.toggle}
+            >
+              <Text style={s.toggleText}>
+                {visible ? "Ocultar" : "Mostrar"}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+        {!!error && (
+          <Text accessibilityRole="alert" style={s.error}>
+            {error}
+          </Text>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          disabled={disabled}
+          accessibilityState={{ disabled, busy }}
+          onPress={submit}
+          style={({ pressed }) => [
+            s.button,
+            disabled && s.disabled,
+            pressed && { opacity: 0.8 },
+          ]}
+        >
+          <Text style={s.buttonText}>{busy ? "Entrando…" : "Entrar"}</Text>
+        </Pressable>
+      </View>
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  intro: { gap: 12, paddingTop: 18 },
+  accent: { backgroundColor: gold, width: 32, height: 4, borderRadius: 2 },
+  form: {
+    borderRadius: 18,
+    backgroundColor: "#1b1f29",
+    padding: 20,
+    gap: 22,
+    borderColor: "#363c49",
+    borderWidth: 1,
+  },
+  group: { gap: 8 },
+  label: { color: paper, fontSize: 16, fontWeight: "600" },
+  input: {
+    color: paper,
+    fontSize: 16,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  border: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#515968",
+    backgroundColor: ink,
+  },
+  focused: { borderColor: gold },
+  password: { flexDirection: "row", alignItems: "center" },
+  flex: { flex: 1, minWidth: 0 },
+  toggle: { minHeight: 48, justifyContent: "center", paddingHorizontal: 12 },
+  toggleText: { color: gold, fontWeight: "600" },
+  error: { color: "#ffb4a9", fontSize: 15 },
+  button: {
+    minHeight: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: gold,
+    borderRadius: 12,
+  },
+  disabled: { backgroundColor: "#ae9776" },
+  buttonText: { color: ink, fontWeight: "700", fontSize: 17 },
+});

@@ -152,7 +152,7 @@
     grid-template-columns: 75px minmax(0, 1fr);
   }
   .account-signin button,
-  .account-password-label button {
+  .account-password .account-signin-link {
     min-height: 44px;
   }
   .profile-heading h1 {

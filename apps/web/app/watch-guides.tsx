@@ -1,4 +1,5 @@
-import { EditorialImage } from "./editorial-image";
+import { NewsList } from "./noticias/news-list";
+import { EditorialPage } from "./editorial-page";
 
 const guides = [
   {
@@ -47,39 +48,37 @@ const guides = [
   },
 ];
 
-export function WatchGuides({ standalone = false }: { standalone?: boolean }) {
-  const CategoryHeading = standalone ? "h2" : "h3";
+const topics = [
+  { slug: "filmes", topic: "Filmes" },
+  { slug: "series", topic: "Séries" },
+  { slug: "animes", topic: "Animes" },
+];
+const items = guides.map((g) => ({
+  topic: g.category,
+  source: g.source,
+  title: g.title,
+  link: g.href,
+  image: g.image,
+}));
+export function WatchGuides({ standalone = false, tema }: { standalone?: boolean; tema?: string }) {
+  if (standalone) {
+    const selected = topics.find((t) => t.slug === tema);
+    return (
+      <EditorialPage
+        title="Recomendações"
+        href="/recomendacoes"
+        topics={topics}
+        selected={selected?.slug}
+        items={selected ? items.filter((i) => i.topic === selected.topic) : items}
+      />
+    );
+  }
   return (
-    <section className="panel" aria-labelledby="watch-guides-title">
-      {standalone ? (
-        <h1 id="watch-guides-title">Recomendações</h1>
-      ) : (
-        <h2 id="watch-guides-title">
-          <a href="/recomendacoes">Recomendações</a>
-        </h2>
-      )}
-      <div className="watch-guides">
-        {["Filmes", "Séries", "Animes"].map((category) => (
-          <div key={category}>
-            <CategoryHeading>{category}</CategoryHeading>
-            <ul>
-              {guides
-                .filter((guide) => guide.category === category)
-                .map((guide) => (
-                  <li key={guide.href}>
-                    <a className="editorial-row" href={guide.href}>
-                      <EditorialImage topic={guide.category} src={guide.image} />
-                      <span>
-                        {guide.title}
-                        <small>{guide.source}</small>
-                      </span>
-                    </a>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+    <section className="panel landing-news" aria-labelledby="watch-guides-title">
+      <h2 id="watch-guides-title">
+        <a href="/recomendacoes">Recomendações</a>
+      </h2>
+      <NewsList kind="recomendações" topics={topics.map((t) => t.topic)} items={items} />
     </section>
   );
 }
