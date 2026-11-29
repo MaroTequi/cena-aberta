@@ -58,6 +58,18 @@
   }
 }
 
+@media (min-width: 651px) and (max-width: 800px) {
+  .top .nav:not(:has(.account-signed-in)) > nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-bottom: 4px;
+  }
+  .top .nav:not(:has(.account-signed-in)) > .account {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
 /* Com sessão, em qualquer largura de computador: na linha de cima a logo, a busca e a conta; na de baixo,
    os links de navegação. */
 @media (min-width: 651px) {
