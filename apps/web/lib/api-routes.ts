@@ -6,7 +6,7 @@ export type Target = "catalog" | "social" | "backup";
  * A ordem é a mesma do proxy original; a primeira regra que casar vence.
  */
 export const routes: ReadonlyArray<readonly [string, RegExp, Target]> = [
-  ["PUT", /^notifications\/rooms\/[a-f0-9-]{36}\/read$/, "social"],
+  ["PUT", /^notifications\/(?:rooms|friends)\/[a-f0-9-]{36}\/read$/, "social"],
   ["GET", /^notifications$/, "social"],
   ["GET", /^library-page$/, "social"],
   ["GET", /^diary$/, "social"],

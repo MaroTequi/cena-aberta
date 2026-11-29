@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { UiIcon } from "./ui-icons";
 
 const reasons = {
+  friendAccepted: "Aceitou sua solicitação de amizade.",
+  friendDeclined: "Recusou sua solicitação de amizade.",
   closedByHost: "O anfitrião desfez a sala.",
   closedByLeave: "A sala foi desfeita porque restaria apenas um participante.",
   expired: "O prazo da sala terminou.",
@@ -56,9 +58,11 @@ export function NotificationBell() {
       document.removeEventListener("visibilitychange", load);
     };
   }, [revision]);
-  async function acknowledge(id: string) {
+  async function acknowledge(group: "friends" | "rooms", id: string) {
     try {
-      const response = await fetch("/api/v1/notifications/rooms/" + id + "/read", { method: "PUT" });
+      const response = await fetch("/api/v1/notifications/" + group + "/" + encodeURIComponent(id) + "/read", {
+        method: "PUT",
+      });
       if (!response.ok) throw Error();
       refresh((n) => n + 1);
     } catch {
@@ -164,7 +168,11 @@ export function NotificationBell() {
                     <button
                       type="button"
                       aria-label={"Marcar aviso de " + item.label + " como lido"}
-                      onClick={() => void acknowledge(item.target)}
+                      onClick={() =>
+                        item.kind === "friendAccepted" || item.kind === "friendDeclined"
+                          ? item.id && void acknowledge("friends", item.id)
+                          : void acknowledge("rooms", item.target)
+                      }
                     >
                       Marcar como lido
                     </button>

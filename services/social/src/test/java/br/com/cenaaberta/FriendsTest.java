@@ -2,17 +2,34 @@ package br.com.cenaaberta;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.web.server.ResponseStatusException;
 class FriendsTest {
  JdbcTemplate db;Friends service;
  @BeforeEach void setup(){
- var source=new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","sa","");
- new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__social.sql"),new ClassPathResource("db/migration/V3__profile_cpf_avatar.sql"),new ClassPathResource("db/migration/V15__friendships.sql")).execute(source);
- db=new JdbcTemplate(source);for(String a:List.of("ana","bia","caio"))db.update("insert into profile(actor,username,name) values(?,?,?)",a,a,a);service=new Friends(db);
+ db=TestDatabase.migrated();for(String a:List.of("ana","bia","caio"))db.update("insert into profile(actor,username,name) values(?,?,?)",a,a,a);service=new Friends(db);
+ }
+ @Test void responsesNotifyOnlyRequesterUntilRead(){
+  db.update("delete from profile");
+  for(String actor:List.of("ana-12345678","bia-12345678","caio-12345678")) TestDatabase.profile(db,actor);
+  var notices=new Notifications(db,new ActiveActors(db));
+  var id=service.invite("ana-12345678",new Friends.Invitation("bia")).get("id");
+  service.decide("bia-12345678",id,new Friends.Decision("accept"));
+  service.decide("bia-12345678",id,new Friends.Decision("accept"));
+  assertEquals(1L,notices.notifications("ana-12345678").get("total"));
+  var item=(Map<?,?>)((List<?>)notices.notifications("ana-12345678").get("items")).getFirst();
+  assertEquals("friendAccepted",item.get("kind"));assertEquals("bia",item.get("sender"));
+  notices.readFriendResponse("caio-12345678",id);
+  assertEquals(1L,notices.notifications("ana-12345678").get("total"));
+  notices.readFriendResponse("ana-12345678",id);
+  service.decide("ana-12345678",id,new Friends.Decision("remove"));
+  id=service.invite("ana-12345678",new Friends.Invitation("bia")).get("id");
+  service.decide("bia-12345678",id,new Friends.Decision("decline"));
+  item=(Map<?,?>)((List<?>)notices.notifications("ana-12345678").get("items")).getFirst();
+  assertEquals("friendDeclined",item.get("kind"));assertEquals(id,item.get("id"));
+  assertEquals(0L,notices.notifications("bia-12345678").get("total"));
+  notices.readFriendResponse("ana-12345678",id);
+  assertEquals(0L,notices.notifications("ana-12345678").get("total"));
  }
  @Test void consentPermissionsAndDuplicateRequests(){
  String id=service.invite("ana",new Friends.Invitation("bia")).get("id");

@@ -60,6 +60,10 @@ public class Friends {
   var rows=db.queryForList("select * from friendship where id=? for update",id);if(rows.isEmpty())fail(HttpStatus.NOT_FOUND);var row=rows.getFirst();
   boolean sender=actor.equals(row.get("requester")),receiver=actor.equals(row.get("recipient"));if(!sender&&!receiver)fail(HttpStatus.FORBIDDEN);
   boolean pending="pending".equals(row.get("status"));String action=input.action();
+  if(pending && receiver && ("accept".equals(action) || "decline".equals(action))){
+   db.update("insert into friend_response_notice(request_id,recipient,responder,kind) values(?,?,?,?)",
+       id,row.get("requester"),actor,"accept".equals(action)?"friendAccepted":"friendDeclined");
+  }
   if("accept".equals(action)&&receiver){db.update("update friendship set status='accepted' where id=?",id);return Map.of("status","accepted");}
   if(("decline".equals(action)&&receiver&&pending)||("cancel".equals(action)&&sender&&pending)||("remove".equals(action)&&!pending)){db.update("delete from friendship where id=?",id);return Map.of("status","removed");}
   fail(HttpStatus.CONFLICT);return Map.of();
