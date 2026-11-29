@@ -31,7 +31,19 @@ const genres: Record<number, string> = {
   37: "Faroeste",
 };
 const mediaTypes = { all: "Todos", movie: "Filmes", tv: "Séries", anime: "Animes" };
+type FilterProposal = {
+  id: string;
+  status: "pending" | "approved" | "declined" | "cancelled";
+  proposer: string;
+  mine: boolean;
+  agreed: boolean;
+  approvals: number;
+  genres: number[];
+  media_type: keyof typeof mediaTypes;
+  subscribed_only: boolean;
+};
 type Room = {
+  filterProposal?: FilterProposal;
   type: keyof typeof mediaTypes;
   reconsiderations?: {
     title: string;
@@ -85,6 +97,133 @@ function RoomNavLink({ href, children }: { href: string; children: React.ReactNo
       </span>
       <span>{children}</span>
     </a>
+  );
+}
+function VotingFilters({
+  room,
+  busy,
+  action,
+}: {
+  room: Room;
+  busy: boolean;
+  action: (work: () => Promise<unknown>) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [type, setType] = useState(room.type);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [subscribed, setSubscribed] = useState(false);
+  const proposal = room.filterProposal;
+  const describe = (type: keyof typeof mediaTypes, selected: number[], subscribed: boolean) =>
+    [
+      mediaTypes[type],
+      selected.length ? selected.map((g) => genres[g]).join(", ") : "Todos os gêneros",
+      subscribed ? "Streamings da turma" : "Qualquer streaming",
+    ].join(" · ");
+  const decide = (approve: boolean) =>
+    action(() => api("/" + room.id + "/filters/" + proposal!.id, "PUT", { approve }));
+  return (
+    <section className="panel" aria-label="Filtros da seleção">
+      {proposal?.status === "pending" ? (
+        <>
+          <h2>{proposal.proposer} sugeriu filtros</h2>
+          <p>{describe(proposal.media_type, proposal.genres, proposal.subscribed_only)}</p>
+          <p>
+            Aplicar no próximo “Ver mais”? {proposal.approvals} de {room.members.length} concordaram.
+          </p>
+          <div className="row">
+            {!proposal.agreed && (
+              <button className="primary" disabled={busy} onClick={() => void decide(true)}>
+                Aplicar filtros
+              </button>
+            )}
+            <button disabled={busy} onClick={() => void decide(false)}>
+              {proposal.mine ? "Retirar proposta" : "Recusar"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <h2>Filtros do próximo “Ver mais”</h2>
+          <p>{describe(room.type, room.genres ?? [], !!room.subscribedOnly)}</p>
+          {proposal && (
+            <p role="status">
+              {proposal.status === "approved"
+                ? "O grupo aprovou os filtros."
+                : proposal.status === "declined"
+                  ? "O grupo recusou a proposta."
+                  : "Proposta cancelada."}
+            </p>
+          )}
+          {editing ? (
+            <form
+              className="form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void action(async () => {
+                  await api("/" + room.id + "/filters", "POST", { type, genres: selected, subscribedOnly: subscribed });
+                  setEditing(false);
+                });
+              }}
+            >
+              <label>
+                Tipo de obra
+                <select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+                  {Object.entries(mediaTypes).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <fieldset className="room-genre-filter">
+                <legend>Gêneros</legend>
+                <div className="room-genre-options">
+                  {Object.entries(genres).map(([k, v]) => {
+                    const n = Number(k);
+                    return (
+                      <button
+                        type="button"
+                        key={k}
+                        aria-pressed={n ? selected.includes(n) : selected.length === 0}
+                        onClick={() =>
+                          setSelected((old) => (!n ? [] : old.includes(n) ? old.filter((g) => g !== n) : [...old, n]))
+                        }
+                      >
+                        {v}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <label>
+                <input type="checkbox" checked={subscribed} onChange={(e) => setSubscribed(e.target.checked)} /> Só os
+                streamings da turma
+              </label>
+              <div className="row">
+                <button type="button" disabled={busy} onClick={() => setEditing(false)}>
+                  Cancelar
+                </button>
+                <button className="primary" disabled={busy}>
+                  Enviar proposta
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              disabled={busy}
+              onClick={() => {
+                setType(room.type);
+                setSelected(room.genres ?? []);
+                setSubscribed(!!room.subscribedOnly);
+                setEditing(true);
+              }}
+            >
+              Sugerir filtros
+            </button>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 export function MovieRoom({ id, profile }: { id?: string; profile: { name: string; avatar?: string } }) {
@@ -675,6 +814,9 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
               </section>
             </div>
           )}
+          {room.status === "voting" && (
+            <VotingFilters key={room.id + (room.filterProposal?.id ?? "")} room={room} busy={busy} action={action} />
+          )}
           {room.status === "voting" && !!room.reconsiderations?.length && (
             <section className="panel room-reconsider" aria-label="Segunda rodada">
               <span className="room-eyebrow">A MAIORIA QUER VER</span>
@@ -826,10 +968,14 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                     </p>
                     <button
                       className="primary"
-                      disabled={busy}
+                      disabled={busy || room.filterProposal?.status === "pending"}
                       onClick={() => void action(() => api("/" + id + "/more", "POST"))}
                     >
-                      {busy ? "Buscando sugestões…" : "Continuar com sugestões"}
+                      {room.filterProposal?.status === "pending"
+                        ? "Aguardando decisão dos filtros"
+                        : busy
+                          ? "Buscando sugestões…"
+                          : "Continuar com sugestões"}
                     </button>
                   </section>
                 )}
