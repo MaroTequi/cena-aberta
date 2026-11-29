@@ -52,6 +52,8 @@ export function LetterboxdImporter() {
   const [allowPublic, setAllowPublic] = useState<Record<number, string>>({});
   const [fileName, setFileName] = useState(""),
     [onlyPending, setOnlyPending] = useState(false);
+  const [matchPage, setMatchPage] = useState(0);
+  const [recordPage, setRecordPage] = useState(0);
   function update(k: string, patch: Partial<Match>) {
     setMatches((old) => old.map((m) => (m.key === k ? { ...m, ...patch } : m)));
   }
@@ -77,6 +79,8 @@ export function LetterboxdImporter() {
       setError("Envie um ZIP de até 10 MB.");
       return;
     }
+    setMatchPage(0);
+    setRecordPage(0);
     setFileName(file.name);
     setBusy(true);
     setError("");
@@ -121,6 +125,7 @@ export function LetterboxdImporter() {
           : "Prévia pronta. Revise as correspondências ou importe os registros confirmados.",
       );
     } catch (e) {
+      setProgress("");
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -235,6 +240,26 @@ export function LetterboxdImporter() {
     }
   }
   const locked = new Set(rows.flatMap((row, i) => (processed.current.has(i) ? [key(row)] : [])));
+  const visibleMatches = onlyPending ? matches.filter((m) => !m.selected) : matches;
+  const pageSize = 50;
+  const lastPage = (count: number) => Math.max(0, Math.ceil(count / pageSize) - 1);
+  const currentMatchPage = Math.min(matchPage, lastPage(visibleMatches.length));
+  function pagination(page: number, count: number, change: (value: number) => void) {
+    if (count <= pageSize) return null;
+    return (
+      <div className="actions">
+        <button type="button" disabled={page === 0} onClick={() => change(page - 1)}>
+          Anterior
+        </button>
+        <span>
+          Página {page + 1} de {lastPage(count) + 1}
+        </span>
+        <button type="button" disabled={page >= lastPage(count)} onClick={() => change(page + 1)}>
+          Próxima
+        </button>
+      </div>
+    );
+  }
   const matchByKey = new Map(matches.map((m) => [m.key, m]));
   const ignoredKeys = new Set(matches.filter((m) => m.selected === "ignore").map((m) => m.key));
   const selected = matches.filter((m) => m.selected && m.selected !== "ignore").length;
@@ -270,7 +295,7 @@ export function LetterboxdImporter() {
           <a href="https://letterboxd.com/user/exportdata/" target="_blank" rel="noreferrer">
             Letterboxd
           </a>{" "}
-          e envie o ZIP. Até 10 MB e 2000 registros.
+          e envie o ZIP. Até 10 MB e 20.000 registros.
         </p>
         <label className={"import-upload " + (busy ? "disabled" : "")}>
           <svg
@@ -297,7 +322,7 @@ export function LetterboxdImporter() {
               e.target.value = "";
             }}
           />
-          <small>ZIP · até 10 MB · até 2.000 registros</small>
+          <small>ZIP · até 10 MB · até 20.000 registros</small>
         </label>
         <p className="muted">
           Aceita assistidos, <strong className="profile-section-name">Vou ver</strong>, notas, resenhas e{" "}
@@ -352,8 +377,15 @@ export function LetterboxdImporter() {
             </div>
           </div>
           <label className="check">
-            <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} /> Mostrar
-            apenas os não selecionados
+            <input
+              type="checkbox"
+              checked={onlyPending}
+              onChange={(e) => {
+                setOnlyPending(e.target.checked);
+                setMatchPage(0);
+              }}
+            />{" "}
+            Mostrar apenas os não selecionados
           </label>
           <p className="muted">
             Confira especialmente remakes e títulos traduzidos. Você pode alterar o texto e buscar novamente.
@@ -362,90 +394,89 @@ export function LetterboxdImporter() {
             {busy ? "Aguarde…" : "Verificar e importar faltantes"}
           </button>
           <div className="import-matches">
-            {matches
-              .filter((m) => !onlyPending || !m.selected)
-              .map((m) => (
-                <article key={m.key} className="import-row">
-                  <div className="import-film-heading">
-                    {m.candidates.find((f) => f.id === m.selected)?.poster ? (
-                      <img
-                        src={m.candidates.find((f) => f.id === m.selected)!.poster!}
-                        alt={"Pôster de " + m.name}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <span className="import-poster-placeholder" aria-hidden="true">
-                        ◈
-                      </span>
-                    )}
-                    <div>
-                      <strong>{m.name}</strong>
-                      <span className="muted"> {m.year}</span>
-                      <small className={m.selected ? "import-match-ok" : "import-match-pending"}>
-                        {m.selected === "ignore" ? "" : m.selected ? "Selecionado · " : "Revisar · "}
-                        {m.status}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="import-search">
-                    <input
-                      aria-label={"Buscar " + m.name}
-                      value={m.query}
-                      maxLength={100}
-                      disabled={busy || locked.has(m.key)}
-                      onChange={(e) =>
-                        update(m.key, {
-                          query: e.target.value,
-                          needsSearch: true,
-                          selected: "",
-                          status: "Aguardando busca",
-                        })
-                      }
+            {visibleMatches.slice(currentMatchPage * pageSize, (currentMatchPage + 1) * pageSize).map((m) => (
+              <article key={m.key} className="import-row">
+                <div className="import-film-heading">
+                  {m.candidates.find((f) => f.id === m.selected)?.poster ? (
+                    <img
+                      src={m.candidates.find((f) => f.id === m.selected)!.poster!}
+                      alt={"Pôster de " + m.name}
+                      loading="lazy"
                     />
-                    <button
-                      disabled={busy || locked.has(m.key)}
-                      onClick={async () => {
-                        setBusy(true);
-                        try {
-                          update(m.key, await search(m));
-                        } catch (e) {
-                          setError((e as Error).message);
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                    >
-                      Buscar
-                    </button>
+                  ) : (
+                    <span className="import-poster-placeholder" aria-hidden="true">
+                      ◈
+                    </span>
+                  )}
+                  <div>
+                    <strong>{m.name}</strong>
+                    <span className="muted"> {m.year}</span>
+                    <small className={m.selected ? "import-match-ok" : "import-match-pending"}>
+                      {m.selected === "ignore" ? "" : m.selected ? "Selecionado · " : "Revisar · "}
+                      {m.status}
+                    </small>
                   </div>
-                  <label>
-                    Filme no Cena Aberta
-                    <select
-                      disabled={busy || locked.has(m.key)}
-                      value={m.selected}
-                      onChange={(e) =>
-                        update(m.key, {
-                          selected: e.target.value,
-                          needsSearch: false,
-                          status: e.target.value === "ignore" ? "Ignorado" : "Escolha manual",
-                        })
+                </div>
+                <div className="import-search">
+                  <input
+                    aria-label={"Buscar " + m.name}
+                    value={m.query}
+                    maxLength={100}
+                    disabled={busy || locked.has(m.key)}
+                    onChange={(e) =>
+                      update(m.key, {
+                        query: e.target.value,
+                        needsSearch: true,
+                        selected: "",
+                        status: "Aguardando busca",
+                      })
+                    }
+                  />
+                  <button
+                    disabled={busy || locked.has(m.key)}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        update(m.key, await search(m));
+                      } catch (e) {
+                        setError((e as Error).message);
+                      } finally {
+                        setBusy(false);
                       }
-                    >
-                      <option value="">Escolha o filme</option>
-                      <option value="ignore">Não importar este filme</option>
-                      {m.candidates.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name} ({f.year}) · {f.original}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </article>
-              ))}
+                    }}
+                  >
+                    Buscar
+                  </button>
+                </div>
+                <label>
+                  Filme no Cena Aberta
+                  <select
+                    disabled={busy || locked.has(m.key)}
+                    value={m.selected}
+                    onChange={(e) =>
+                      update(m.key, {
+                        selected: e.target.value,
+                        needsSearch: false,
+                        status: e.target.value === "ignore" ? "Ignorado" : "Escolha manual",
+                      })
+                    }
+                  >
+                    <option value="">Escolha o filme</option>
+                    <option value="ignore">Não importar este filme</option>
+                    {m.candidates.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name} ({f.year}) · {f.original}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </article>
+            ))}
           </div>
+          {pagination(currentMatchPage, visibleMatches.length, setMatchPage)}
           <details className="panel">
             <summary>Ver notas, resenhas e datas do arquivo</summary>
-            {rows.map((r, i) => (
+            {rows.slice(recordPage * pageSize, (recordPage + 1) * pageSize).map((r, i) => (
               <div className="record" key={i}>
                 <strong>{r.name}</strong> · {r.kind}
                 {r.rating !== null && " · " + r.rating / 2 + "/5"}
@@ -453,6 +484,7 @@ export function LetterboxdImporter() {
                 {r.review && <p className="review-text">{r.review}</p>}
               </div>
             ))}
+            {pagination(recordPage, rows.length, setRecordPage)}
           </details>
           {rows.map(
             (r, i) =>

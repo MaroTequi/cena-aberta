@@ -23,6 +23,7 @@ import org.springframework.web.util.HtmlUtils;
 @RestController
 @RequestMapping("/imports/letterboxd")
 public class LetterboxdImport {
+    static final int MAX_RECORDS = 20_000;
     record Row(String kind,String name,String year,Integer rating,String review,String date,boolean rewatch,String list,int occurrence,String title) {}
     record Batch(List<Row> rows,Set<Integer> keepPublic) {
         Batch(List<Row> rows){this(rows,Set.of());}
@@ -69,7 +70,7 @@ public class LetterboxdImport {
                         String key=name+"|"+year+"|"+date;int occurrence=occurrences.merge(key,1,Integer::sum);
                         String rewatch=cell(record,header,"Rewatch");
                         rows.add(new Row(kind,name,year,rating,review,date,rewatch.equalsIgnoreCase("yes")||rewatch.equalsIgnoreCase("true"),"",occurrence,null));
-                        if(rows.size()>2000)bad("Limite de 2000 registros por importação. Envie CSVs em um ZIP menor.");
+                        if(rows.size()>MAX_RECORDS)bad("Limite de 20.000 registros por importação. Envie CSVs em um ZIP menor.");
                     }
                     if(header==null)warnings.add("Arquivo sem cabeçalho reconhecido: "+entry.getName());
                 }catch(IllegalArgumentException failure){bad("Dados inválidos em "+entry.getName()+". Confira notas e datas do CSV.");}
@@ -85,7 +86,7 @@ public class LetterboxdImport {
     Map<String,Object> commit(@RequestHeader("X-Actor") String actor,@RequestBody Batch batch) throws Exception {
         if(batch.rows()==null||batch.rows().isEmpty()||batch.rows().size()>30)bad("Envie de 1 a 30 registros por lote.");
         for(Row row:batch.rows()){
-            if(row.title()==null||!row.title().matches("(?:tmdb-movie-[1-9][0-9]{0,12}|demo-[a-z0-9-]+)")||!Set.of("watched","watchlist","ratings","reviews","diary").contains(row.kind())||row.name()==null||row.name().length()>500||row.review()==null||row.review().length()>3000||row.occurrence()<1||row.occurrence()>2000)bad("Registro inválido.");
+            if(row.title()==null||!row.title().matches("(?:tmdb-movie-[1-9][0-9]{0,12}|demo-[a-z0-9-]+)")||!Set.of("watched","watchlist","ratings","reviews","diary").contains(row.kind())||row.name()==null||row.name().length()>500||row.review()==null||row.review().length()>3000||row.occurrence()<1||row.occurrence()>MAX_RECORDS)bad("Registro inválido.");
             if(row.rating()!=null&&(row.rating()<1||row.rating()>10))bad("Nota inválida.");
             if(row.date()==null)bad("Data inválida.");
             if(!row.date().isBlank())try{LocalDate.parse(row.date());}catch(Exception e){bad("Data inválida.");}

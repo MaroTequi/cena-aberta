@@ -28,6 +28,15 @@ class LetterboxdImportTest {
   assertEquals(9,rows.get(0).rating());assertEquals("Good, indeed!\nSecond line bold",rows.get(0).review());
   assertTrue(rows.get(1).rewatch());assertEquals("2025-02-01",rows.get(1).date());
  }
+ @Test void acceptsTwentyThousandRowsAcrossFilesAndRejectsOneMore()throws Exception{
+  var files=new LinkedHashMap<String,String>();
+  String csv="Name,Year\n"+"Movie,2024\n".repeat(10_000);
+  files.put("watched.csv",csv);files.put("watchlist.csv",csv);
+  var result=LetterboxdImport.parse(new ByteArrayInputStream(zip(files)));
+  assertEquals(20_000,((List<?>)result.get("rows")).size());
+  files.put("watchlist.csv",csv+"Extra,2024\n");
+  assertThrows(ResponseStatusException.class,()->LetterboxdImport.parse(new ByteArrayInputStream(zip(files))));
+ }
  @Test void rejectsInvalidRatingsAndExpansionLimit()throws Exception{
   var bad=zip(Map.of("ratings.csv","Name,Year,Rating\nMovie,2024,9\n"));
   assertThrows(ResponseStatusException.class,()->LetterboxdImport.parse(new ByteArrayInputStream(bad)));
