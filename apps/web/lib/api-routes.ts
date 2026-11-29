@@ -7,6 +7,8 @@ export type Target = "catalog" | "social" | "backup";
  */
 export const routes: ReadonlyArray<readonly [string, RegExp, Target]> = [
   ["PUT", /^notifications\/(?:rooms|friends)\/[a-f0-9-]{36}\/read$/, "social"],
+  ["PUT", /^presence$/, "social"],
+  ["GET", /^presence$/, "social"],
   ["GET", /^notifications$/, "social"],
   ["GET", /^library-page$/, "social"],
   ["GET", /^diary$/, "social"],

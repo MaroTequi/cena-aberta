@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { OnlineBadge, useOnlinePeople } from "../presence";
 import { RoomFriends } from "./room-friends";
 import { UiIcon } from "../ui-icons";
 import { useRouter } from "next/navigation";
@@ -88,6 +89,8 @@ function RoomNavLink({ href, children }: { href: string; children: React.ReactNo
 }
 export function MovieRoom({ id, profile }: { id?: string; profile: { name: string; avatar?: string } }) {
   const router = useRouter();
+  const onlinePeople = useOnlinePeople(id);
+  const online = new Set(onlinePeople.map((p) => p.username));
   const [room, setRoom] = useState<Room | null>(null),
     [rooms, setRooms] = useState<Summary[]>([]),
     [join, setJoin] = useState(false);
@@ -337,6 +340,18 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
       )}
       {!id && (
         <div className="room-home">
+          {onlinePeople.length > 0 && (
+            <section className="panel">
+              <h2>Amigos online</h2>
+              <ul>
+                {onlinePeople.map((person) => (
+                  <li key={person.username}>
+                    <a href={"/?usuario=" + encodeURIComponent(person.username)}>{person.name}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="panel">
             <h2>Crie sua sala</h2>
             <p>
@@ -450,11 +465,14 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                     className="room-member-link"
                     key={index}
                     href={m.isSelf || !m.username ? undefined : "/?usuario=" + encodeURIComponent(m.username)}
-                    aria-label={m.isSelf ? "Seu perfil" : "Ver perfil de " + m.name}
+                    aria-label={
+                      (m.isSelf ? "Seu perfil" : "Ver perfil de " + m.name) + (online.has(m.username) ? ", online" : "")
+                    }
                   >
                     <ProfileAvatar name={m.name} avatar={m.avatar} />
                     <span>
                       {m.name}
+                      {online.has(m.username) && <OnlineBadge />}
                       <small>
                         {room.status === "lobby" ? "Na sala" : "votou " + m.voted + " de " + room.titles.length}
                       </small>
@@ -477,17 +495,26 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                       className="room-member-link"
                       key={index}
                       href={m.isSelf || !m.username ? undefined : "/?usuario=" + encodeURIComponent(m.username)}
-                      aria-label={m.isSelf ? "Seu perfil" : "Ver perfil de " + m.name}
+                      aria-label={
+                        (m.isSelf ? "Seu perfil" : "Ver perfil de " + m.name) +
+                        (online.has(m.username) ? ", online" : "")
+                      }
                     >
                       <ProfileAvatar name={m.name} avatar={m.avatar} />
                       <span>
                         {m.name}
+                        {online.has(m.username) && <OnlineBadge />}
                         <small>{m.isSelf ? "Você" : "Na sala"}</small>
                       </span>
                     </a>
                   ))}
                 </div>
-                <RoomFriends key={room.id + room.members.length} roomId={room.id} full={room.members.length >= 8} />
+                <RoomFriends
+                  online={online}
+                  key={room.id + room.members.length}
+                  roomId={room.id}
+                  full={room.members.length >= 8}
+                />
                 <div className="room-lobby-link">
                   <label htmlFor="room-link">Link da sala</label>
                   <div className="room-lobby-link-row">

@@ -1,10 +1,10 @@
 import { HolidayProvider, Lights, useHoliday } from "../holiday";
 import { ProfileContext, useProfileState } from "../profile";
 import { Footer } from "../footer";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { onlineAvailable, session } from "../data";
+import { heartbeat, onlineAvailable, session } from "../data";
 import { useEffect, useState } from "react";
 import { Account, paper } from "../ui";
 export default function Layout() {
@@ -32,6 +32,19 @@ function Navigation() {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (!real) return;
+    function ping() {
+      if (AppState.currentState === "active") void heartbeat().catch(() => {});
+    }
+    ping();
+    const timer = setInterval(ping, 30_000);
+    const subscription = AppState.addEventListener("change", ping);
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [real]);
   const profile = useProfileState(real);
   if (loading) return null;
   return (

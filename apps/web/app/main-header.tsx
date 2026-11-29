@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { EditorialLinks } from "./editorial-links";
 import { HeaderSearch } from "./header-search";
+import { PresenceHeartbeat } from "./presence";
 import { NotificationBell } from "./notification-bell";
 import { CatalogDrawer } from "./catalog-drawer";
 import { ProfileAvatar } from "./profile-form";
@@ -95,6 +96,7 @@ export function MainHeader({
         <div className={authenticated ? "account account-signed-in" : "account"}>
           {authenticated ? (
             <>
+              <PresenceHeartbeat />
               <NotificationBell />
               <AccountMenu
                 profile={profile}

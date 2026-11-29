@@ -78,6 +78,10 @@ async function request(path: string, options: RequestInit = {}) {
   return response;
 }
 
+export async function heartbeat() {
+  await request("/api/v1/presence", { method: "PUT", headers: { Origin: origin! } });
+}
+
 export async function session() {
   return (await (await request("/api/auth/session")).json())?.actor;
 }
