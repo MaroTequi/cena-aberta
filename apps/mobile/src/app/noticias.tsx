@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { Filter } from "../filter";
+import { useCallback, useState } from "react";
 import { Image, Linking, Pressable, Text, View } from "react-native";
-import { newsFeed, dateFormat } from "../news";
+import { newsFeed, dateFormat, topics } from "../news";
 import {
   Screen,
   Heading,
@@ -13,7 +14,8 @@ import {
 } from "../ui";
 
 export default function Noticias() {
-  const load = useLoad(newsFeed);
+  const [topic, setTopic] = useState<(typeof topics)[number]["slug"]>();
+  const load = useLoad(useCallback(() => newsFeed(topic), [topic]));
   const [openError, setOpenError] = useState(false);
   async function open(link: string) {
     try {
@@ -26,6 +28,21 @@ export default function Noticias() {
   return (
     <Screen scrollsChildToFocus={false}>
       <Heading>Notícias</Heading>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Filter
+          label="Todas"
+          active={!topic}
+          onPress={() => setTopic(undefined)}
+        />
+        {topics.map((t) => (
+          <Filter
+            key={t.slug}
+            label={t.topic}
+            active={t.slug === topic}
+            onPress={() => setTopic(t.slug)}
+          />
+        ))}
+      </View>
       {openError && <Copy>Não foi possível abrir a matéria.</Copy>}
       {!load.data ? (
         <Pending {...load} />

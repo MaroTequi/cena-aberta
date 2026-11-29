@@ -103,7 +103,6 @@ export default function Onboarding() {
       .then((value) => {
         if (!active) return;
         setSeen(value === "1");
-        if (value !== "1") return Storage.setItem(completionKey, "1");
       })
       .catch(() => {
         if (active) setSeen(false);

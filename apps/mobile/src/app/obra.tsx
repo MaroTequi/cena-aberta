@@ -1,38 +1,31 @@
-import { router, useLocalSearchParams } from "expo-router";
-import { Poster } from "../poster";
-import { useCallback } from "react";
-import { detail } from "../data";
-import { Screen, Heading, Label, Copy, Action, useLoad, Pending } from "../ui";
+import { useLocalSearchParams } from "expo-router";
+import { AccountPage } from "../account-page";
+import { origin } from "../data";
+import { Copy, Screen } from "../ui";
+
+function detailPath(id: string) {
+  const episode = /^ep-(demo-[a-z0-9-]+|tmdb-tv-\d+)-s(\d+)-e(\d+)$/.exec(id);
+  if (episode)
+    return (
+      "/obra/" + episode[1] + "/episodios/" + episode[2] + "/" + episode[3]
+    );
+  const season = /^season-(demo-[a-z0-9-]+|tmdb-tv-\d+)-s(\d+)$/.exec(id);
+  if (season) return "/obra/" + season[1] + "/temporadas/" + season[2];
+  return "/obra/" + encodeURIComponent(id);
+}
 export default function Obra() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const load = useLoad(useCallback(() => detail(id), [id]));
-  const title = load.data;
+  if (!id || !origin)
+    return (
+      <Screen>
+        <Copy>Obra indisponível.</Copy>
+      </Screen>
+    );
   return (
-    <Screen>
-      {title ? (
-        <>
-          <Label>
-            {title.anime ? "ANIME" : title.format === "tv" ? "SÉRIE" : "FILME"}{" "}
-            · {title.year}
-          </Label>
-          <Poster title={title} large />
-          <Heading>{title.name}</Heading>
-          <Copy>{title.summary}</Copy>
-          {title.format === "tv" && (
-            <Action
-              title="Ver temporadas"
-              onPress={() =>
-                router.push({
-                  pathname: "/temporadas",
-                  params: { id, name: title.name },
-                })
-              }
-            />
-          )}
-        </>
-      ) : (
-        <Pending {...load} />
-      )}
-    </Screen>
+    <AccountPage
+      key={id}
+      uri={origin + detailPath(id)}
+      title="Detalhes da obra"
+    />
   );
 }

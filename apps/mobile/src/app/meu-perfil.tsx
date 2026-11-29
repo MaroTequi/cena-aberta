@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { Avatar, useProfile } from "../profile";
 import { ProfileDetails, updateProfile } from "../data";
@@ -84,6 +85,24 @@ export default function Perfil() {
           <Label>{load.data.name}</Label>
           <Copy>@{load.data.username}</Copy>
           {!!load.data.bio && <Copy>{load.data.bio}</Copy>}
+          <Action
+            title="Vou ver"
+            onPress={() =>
+              router.push({
+                pathname: "/biblioteca",
+                params: { section: "watchlist" },
+              })
+            }
+          />
+          <Action
+            title="Já vistos"
+            onPress={() =>
+              router.push({
+                pathname: "/biblioteca",
+                params: { section: "watched" },
+              })
+            }
+          />
           <Action title="Editar perfil" onPress={() => setEditing(true)} />
         </>
       )}

@@ -119,7 +119,7 @@ async function articles(source: Source): Promise<Article[]> {
         "&orderby=date&order=desc&per_page=12&_embed=wp:featuredmedia&_fields=link,title,date_gmt,_links,_embedded",
       {
         credentials: "omit",
-
+        headers: { "User-Agent": "CenaAberta/1.0", Accept: "application/json" },
         redirect: "error",
         signal: controller.signal,
       },

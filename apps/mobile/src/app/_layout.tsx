@@ -68,10 +68,12 @@ function Navigation() {
           <Stack.Protected guard={real}>
             <Stack.Screen name="explorar" />
             <Stack.Screen name="noticias" />
+            <Stack.Screen name="selete" options={{ headerTitle: "Sélete" }} />
             <Stack.Screen name="resenhas" />
             <Stack.Screen name="mural" />
             <Stack.Screen name="perfil" />
             <Stack.Screen name="meu-perfil" />
+            <Stack.Screen name="biblioteca" />
             <Stack.Screen name="pagina-conta" />
             <Stack.Screen name="obra" />
             <Stack.Screen name="temporadas" />

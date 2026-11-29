@@ -10,8 +10,49 @@ export type Title = {
   summary: string;
   poster: string | null;
 };
-export async function catalog(): Promise<Title[]> {
-  return (await (await request("/api/v1/titles")).json()).items;
+export type CatalogType = "all" | "movie" | "tv" | "anime";
+export async function catalog(
+  query: string,
+  type: CatalogType,
+  page: number,
+  genre: number,
+  streaming: boolean,
+): Promise<{
+  items: Title[];
+  hasMore: boolean;
+  approximate?: boolean;
+  noProviders?: boolean;
+}> {
+  const providers: number[] = streaming
+    ? (await (await request("/api/v1/me/providers")).json()).providers
+    : [];
+  if (streaming && !providers.length)
+    return { items: [], hasMore: false, noProviders: true };
+  const params = new URLSearchParams({ query, type, page: String(page) });
+  const result: { items: Title[]; hasMore: boolean; approximate?: boolean } =
+    await (await request("/api/v1/titles?" + params)).json();
+  if ((!genre && !streaming) || !result.items.length) return result;
+  const batches: Promise<Title[]>[] = [];
+  for (let i = 0; i < result.items.length; i += 30) {
+    const ids = result.items
+      .slice(i, i + 30)
+      .map((t) => t.id)
+      .join(",");
+    batches.push(
+      request(
+        "/api/v1/title-batch?" +
+          new URLSearchParams({
+            ids,
+            genre: String(genre),
+            ...(streaming ? { providers: providers.join(",") } : {}),
+          }),
+      ).then((r) => r.json()),
+    );
+  }
+  const matching = new Set(
+    (await Promise.all(batches)).flat().map((t) => t.id),
+  );
+  return { ...result, items: result.items.filter((t) => matching.has(t.id)) };
 }
 export async function detail(id: string): Promise<Title> {
   return (await request("/api/v1/titles/" + encodeURIComponent(id))).json();
@@ -163,5 +204,28 @@ export async function friendsActivity(cursor?: string) {
   return {
     next: page.next,
     items: page.items.map((i) => ({ ...i, work: byId.get(i.title) })),
+  };
+}
+
+export type LibrarySection = "watchlist" | "watched";
+export async function libraryPage(section: LibrarySection, page: number) {
+  const data: { items: { title: string }[]; pages: number } = await (
+    await request(
+      "/api/v1/library-page?" +
+        new URLSearchParams({ section, page: String(page) }),
+    )
+  ).json();
+  const ids = data.items.map((i) => i.title);
+  const works: Title[] = ids.length
+    ? await (
+        await request(
+          "/api/v1/title-batch?ids=" + encodeURIComponent(ids.join(",")),
+        )
+      ).json()
+    : [];
+  const byId = new Map(works.map((w) => [w.id, w]));
+  return {
+    pages: data.pages,
+    items: ids.map((id) => ({ id, name: byId.get(id)?.name ?? id })),
   };
 }

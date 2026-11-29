@@ -1,9 +1,10 @@
+import { embeddedHeaderScript, type AccountPageProps } from "./embedded-header";
 import { useHolidayWebView } from "./holiday-webview";
 import { useState } from "react";
 import { WebView } from "react-native-webview";
 import { Action, Copy, Screen } from "./ui";
 import { origin } from "./data";
-export function AccountPage({ uri, title }: { uri: string; title: string }) {
+export function AccountPage({ uri, title }: AccountPageProps) {
   const { ref, script } = useHolidayWebView();
   const [error, setError] = useState(false);
   if (error)
@@ -16,7 +17,8 @@ export function AccountPage({ uri, title }: { uri: string; title: string }) {
   return (
     <WebView<unknown>
       ref={ref}
-      injectedJavaScript={script}
+      injectedJavaScriptBeforeContentLoaded={embeddedHeaderScript}
+      injectedJavaScript={script + embeddedHeaderScript}
       onMessage={() => {}}
       source={{ uri }}
       accessibilityLabel={title}
@@ -30,4 +32,3 @@ export function AccountPage({ uri, title }: { uri: string; title: string }) {
     />
   );
 }
-

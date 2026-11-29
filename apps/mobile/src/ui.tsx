@@ -132,7 +132,7 @@ export function Field(props: React.ComponentProps<typeof TextInput>) {
     />
   );
 }
-export function useLoad<T>(get: () => Promise<T>) {
+export function useLoad<T>(get: () => Promise<T>, enabled = true) {
   const [attempt, retry] = useState(0),
     [state, set] = useState<{
       data?: T;
@@ -142,6 +142,7 @@ export function useLoad<T>(get: () => Promise<T>) {
     }>({});
   useEffect(() => {
     let current = true;
+    if (!enabled) return;
     get().then(
       (data) => {
         if (current) set({ data, get, attempt });
@@ -154,7 +155,7 @@ export function useLoad<T>(get: () => Promise<T>) {
     return () => {
       current = false;
     };
-  }, [get, attempt]);
+  }, [get, attempt, enabled]);
   return {
     ...(state.get === get && state.attempt === attempt ? state : {}),
     retry: () => retry((n) => n + 1),

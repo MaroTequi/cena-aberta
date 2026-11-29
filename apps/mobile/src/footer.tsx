@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const tabs = [
   ["/explorar", "Explorar", "◈"],
   ["/noticias", "Notícias", "▤"],
+  ["/selete", "Sélete", "▸"],
   ["/resenhas", "Resenhas", "★"],
-  ["/mural", "Mural", "☷"],
+
   ["/perfil", "Perfil", ""],
 ] as const;
 export function Footer() {
@@ -30,7 +31,7 @@ export function Footer() {
         const selected =
           href === path ||
           (href === "/perfil" &&
-            ["/meu-perfil", "/pagina-conta"].includes(path)) ||
+            ["/meu-perfil", "/pagina-conta", "/biblioteca", "/mural"].includes(path)) ||
           (href === "/explorar" &&
             ["/obra", "/temporadas", "/episodio"].includes(path));
         const color = selected ? colors.accent : "#c4c8d0";
