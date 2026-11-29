@@ -232,12 +232,11 @@ public class MovieRooms {
     @PostMapping("/{id}/more")
     @Transactional
     Map<String,String> more(@RequestHeader("X-Actor") String actor,@PathVariable String id){
-        var r=room(id,true);owner(r,actor);
+        var r=room(id,true);requireMember(id,actor);
         if(!r.get("status").equals("voting"))fail(HttpStatus.CONFLICT,"A sala não está em votação.");
-        int titles=db.queryForObject("select count(*) from movie_room_title where room=?",Integer.class,id);
-        int members=db.queryForObject("select count(*) from movie_room_member where room=?",Integer.class,id);
-        int votes=db.queryForObject("select count(*) from movie_room_vote where room=?",Integer.class,id);
-        if(votes<titles*members)fail(HttpStatus.CONFLICT,"Aguarde todos terminarem a rodada.");
+        boolean pending=Rows.exists(db,"select count(*) from movie_room_title t where t.room=? and not exists "
+            + "(select 1 from movie_room_vote v where v.room=t.room and v.title=t.title and v.actor=?)",id,actor);
+        if(pending)fail(HttpStatus.CONFLICT,"Ainda há obras para você votar nesta sala.");
         addSuggestions(id);return Map.of("id",id);
     }
     @GetMapping("/{id}")

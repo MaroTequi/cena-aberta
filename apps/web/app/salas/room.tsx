@@ -822,20 +822,15 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                         ? matches.length
                           ? "Escolham um dos matches ao lado."
                           : "Nenhum filme teve unanimidade ainda. Continuem com sugestões do TMDB."
-                        : "Aguarde os votos do grupo. Os matches aparecem automaticamente."}
+                        : "Você pode votar em mais obras enquanto o grupo termina. Os matches aparecem automaticamente."}
                     </p>
-                    {done &&
-                      (room.isOwner ? (
-                        <button
-                          className="primary"
-                          disabled={busy}
-                          onClick={() => void action(() => api("/" + id + "/more", "POST"))}
-                        >
-                          {busy ? "Buscando filmes…" : "Continuar com sugestões"}
-                        </button>
-                      ) : (
-                        <p>O anfitrião pode adicionar mais sugestões.</p>
-                      ))}
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => void action(() => api("/" + id + "/more", "POST"))}
+                    >
+                      {busy ? "Buscando sugestões…" : "Continuar com sugestões"}
+                    </button>
                   </section>
                 )}
               </section>

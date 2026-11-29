@@ -143,15 +143,17 @@ class MovieRoomsTest {
         assertThrows(ResponseStatusException.class,()->rooms.vote("a",id,"demo-film",new MovieRooms.Vote(false)));
         assertEquals(2,db.queryForObject("select count(*) from library where title='demo-film' and interest=true",Integer.class));
     }
-    @Test void emptyDeckKeepsLobbyAndExpiredRoomsAreInaccessible(){
+    @Test void finishedGuestContinuesWhileHostStillVotesAndExpiredRoomsAreInaccessible(){
         String id=rooms.create("a",new MovieRooms.Create("Cinema")).get("id");rooms.join("b",id);
         rooms.start("a",id);
         assertEquals("voting",rooms.state("a",id).get("status"));
         assertThrows(ResponseStatusException.class,()->rooms.more("a",id));
-        rooms.vote("a",id,"tmdb-movie-1",new MovieRooms.Vote(true));
         rooms.vote("b",id,"tmdb-movie-1",new MovieRooms.Vote(true));
+        assertThrows(ResponseStatusException.class,()->rooms.more("c",id));
+        rooms.more("b",id);
         assertThrows(ResponseStatusException.class,()->rooms.more("b",id));
-        rooms.more("a",id);
+        assertEquals(0,db.queryForObject("select count(*) from movie_room_vote where room=? and actor='a'",Integer.class,id));
+        rooms.vote("a",id,"tmdb-movie-1",new MovieRooms.Vote(true));
         assertEquals(2,db.queryForObject("select count(*) from movie_room_title where room=?",Integer.class,id));
         assertEquals(List.of("tmdb-movie-1"),rooms.state("a",id).get("matches"));
         assertEquals(2,db.queryForObject("select count(*) from movie_room_vote where room=?",Integer.class,id));
