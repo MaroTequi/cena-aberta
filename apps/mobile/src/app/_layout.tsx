@@ -77,6 +77,7 @@ function Navigation() {
             <Stack.Screen name="boas-vindas" />
             <Stack.Screen name="login" />
             <Stack.Screen name="cadastro" />
+            <Stack.Screen name="recuperar-senha" />
           </Stack.Protected>
           <Stack.Protected guard={real}>
             <Stack.Screen name="explorar" />

@@ -79,7 +79,10 @@ async function request(path: string, options: RequestInit = {}) {
 }
 
 export async function heartbeat() {
-  await request("/api/v1/presence", { method: "PUT", headers: { Origin: origin! } });
+  await request("/api/v1/presence", {
+    method: "PUT",
+    headers: { Origin: origin! },
+  });
 }
 
 export async function session() {
@@ -156,8 +159,11 @@ export async function save(
   });
 }
 
-export async function register(email: string) {
-  await request("/api/accounts/register", {
+export async function requestAccountLink(
+  purpose: "register" | "reset",
+  email: string,
+) {
+  await request("/api/accounts/" + purpose, {
     method: "POST",
     headers: { Origin: origin!, "Content-Type": "application/json" },
     body: JSON.stringify({ email: email.trim() }),

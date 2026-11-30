@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { AccessScreen } from "../access-screen";
 import { useHoliday } from "../holiday";
 
@@ -120,6 +121,20 @@ export default function Login() {
               </Text>
             </Pressable>
           </View>
+          <Pressable
+            accessibilityRole="link"
+            disabled={busy}
+            onPress={() => router.push("/recuperar-senha")}
+            style={{
+              alignSelf: "flex-end",
+              minHeight: 44,
+              justifyContent: "center",
+            }}
+          >
+            <Text style={{ color: colors.accent, fontWeight: "600" }}>
+              Esqueci minha senha
+            </Text>
+          </Pressable>
         </View>
         {!!error && (
           <Text accessibilityRole="alert" style={s.error}>
