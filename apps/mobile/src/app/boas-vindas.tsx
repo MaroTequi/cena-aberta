@@ -3,9 +3,11 @@ import { origin, onlineAvailable } from "../data";
 import { Redirect, router } from "expo-router";
 import { Pressable, Text, View, Platform, Linking } from "react-native";
 
-import { Action, Copy, Label, gold, ink, paper, useAccount } from "../ui";
+import { useHoliday } from "../holiday";
+import { Copy, Label, gold, ink, paper, useAccount } from "../ui";
 
 export default function Landing() {
+  const { colors } = useHoliday();
   const { real } = useAccount();
   if (real) return <Redirect href="/explorar" />;
 
@@ -58,7 +60,26 @@ export default function Landing() {
           Entrar
         </Text>
       </Pressable>
-      <Action title="Criar conta" onPress={() => openAccount(true)} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Criar conta"
+        onPress={() => openAccount(true)}
+        style={({ pressed }) => ({
+          minHeight: 54,
+          paddingHorizontal: 20,
+          paddingVertical: 14,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: colors.accent,
+          backgroundColor: pressed ? colors.pressed : colors.header,
+        })}
+      >
+        <Text style={{ color: colors.accent, fontSize: 17, fontWeight: "700" }}>
+          Criar conta
+        </Text>
+      </Pressable>
     </AccessScreen>
   );
 }
