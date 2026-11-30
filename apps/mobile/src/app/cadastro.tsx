@@ -1,69 +1,185 @@
-import { AccessScreen } from "../access-screen";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { AccessScreen } from "../access-screen";
 import { register } from "../data";
-import { Action, Copy, Field, Heading } from "../ui";
+import { useHoliday } from "../holiday";
+import { Copy, Field, Heading, ink, paper } from "../ui";
 
 export default function Cadastro() {
-  const [email, setEmail] = useState(""),
-    [sent, setSent] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const { colors } = useHoliday();
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [error, setError] = useState("");
+  const submitting = useRef(false);
+  const address = email.trim();
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address);
+  const invalid = touched && !!address && !valid;
+
   async function submit() {
-    if (busy) return;
+    if (submitting.current || !valid) return;
+    submitting.current = true;
+    Keyboard.dismiss();
     setBusy(true);
     setError("");
     try {
-      await register(email);
+      await register(address);
       setSent(true);
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
+  const disabled = !sent && (busy || !valid);
   return (
     <AccessScreen>
-      <Heading>Criar conta</Heading>
-      {sent ? (
-        <>
-          <Copy>
-            Confira o e-mail informado e a pasta de spam. Abra o link para
-            definir sua senha e completar o perfil no site. Depois, entre no
-            app.
-          </Copy>
-          <Action
-            title="Ir para o login"
-            onPress={() => router.replace("/login")}
-          />
-        </>
-      ) : (
-        <>
-          <Copy>
-            A alpha é por convite. Informe o e-mail autorizado para receber o
-            link de cadastro.
-          </Copy>
-          <Field
-            accessibilityLabel="E-mail"
-            placeholder="E-mail"
-            keyboardType="email-address"
-            autoComplete="email"
-            value={email}
-            onChangeText={setEmail}
-          />
-          <Action
-            title={busy ? "Enviando…" : "Enviar link de cadastro"}
-            onPress={submit}
-            disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())}
-          />
-          {!!error && <Copy>{error}</Copy>}
-          <Action
-            title="Já tenho conta"
-            disabled={busy}
-            onPress={() => router.replace("/login")}
-          />
-        </>
-      )}
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: colors.header, borderColor: colors.border },
+        ]}
+      >
+        <View style={[styles.accent, { backgroundColor: colors.accent }]} />
+        <Heading>{sent ? "Confira seu e-mail" : "Criar conta"}</Heading>
+        {sent ? (
+          <View style={styles.group}>
+            <Copy>
+              Se o endereço estiver na lista de convidados, você receberá o link
+              em
+            </Copy>
+            <Text selectable style={[styles.address, { color: colors.accent }]}>
+              {address}
+            </Text>
+            <Copy>
+              Abra o link para definir sua senha e completar o perfil. Se
+              precisar, confira a pasta de spam.
+            </Copy>
+          </View>
+        ) : (
+          <>
+            <Copy>
+              O acesso à alpha é por convite. Use o e-mail do convite para
+              receber seu link de cadastro.
+            </Copy>
+            <View style={styles.group}>
+              <Text style={styles.label}>E-mail do convite</Text>
+              <Field
+                accessibilityLabel="E-mail do convite"
+                placeholder="voce@exemplo.com"
+                keyboardType="email-address"
+                autoComplete="email"
+                autoCorrect={false}
+                returnKeyType="send"
+                editable={!busy}
+                value={email}
+                onFocus={() => setFocused(true)}
+                onBlur={() => {
+                  setFocused(false);
+                  setTouched(true);
+                }}
+                onChangeText={(value) => {
+                  setEmail(value);
+                  setError("");
+                }}
+                onSubmitEditing={() => void submit()}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.bg,
+                    borderColor: invalid
+                      ? "#ffb4a9"
+                      : focused
+                        ? colors.accent
+                        : colors.border,
+                  },
+                ]}
+              />
+              {(invalid || error) && (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {invalid ? "Confira o formato do e-mail." : error}
+                </Text>
+              )}
+            </View>
+          </>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled, busy }}
+          disabled={disabled}
+          onPress={sent ? () => router.replace("/login") : submit}
+          style={({ pressed }) => [
+            styles.button,
+            {
+              backgroundColor: colors.accent,
+              opacity: disabled ? 0.6 : pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          {busy && <ActivityIndicator color={ink} size="small" />}
+          <Text style={styles.buttonText}>
+            {sent ? "Entrar" : busy ? "Enviando…" : "Enviar link de cadastro"}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          style={styles.secondary}
+          onPress={
+            sent
+              ? () => {
+                  setSent(false);
+                  setTouched(false);
+                }
+              : () => router.replace("/login")
+          }
+        >
+          <Text style={styles.link}>
+            {sent ? "Alterar e-mail" : "Já tenho conta · Entrar"}
+          </Text>
+        </Pressable>
+      </View>
     </AccessScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { padding: 22, gap: 16, borderWidth: 1, borderRadius: 20 },
+  accent: { width: 36, height: 4, borderRadius: 2 },
+  group: { gap: 8 },
+  label: { color: paper, fontSize: 16, fontWeight: "600" },
+  input: {
+    color: paper,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 52,
+    fontSize: 16,
+  },
+  error: { color: "#ffb4a9", fontSize: 15 },
+  address: { fontSize: 17, fontWeight: "700" },
+  button: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 52,
+    padding: 12,
+    borderRadius: 12,
+  },
+  buttonText: { color: ink, fontSize: 17, fontWeight: "700" },
+  secondary: { alignItems: "center", justifyContent: "center", minHeight: 44 },
+  link: { color: paper, fontSize: 16, fontWeight: "600" },
+});
