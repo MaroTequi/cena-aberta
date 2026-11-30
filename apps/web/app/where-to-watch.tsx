@@ -11,7 +11,15 @@ import { ProviderLogo } from "./provider-logo";
  * @param titleId id do filme ou da série
  * @param signedIn se há sessão (só então consulta os serviços que a pessoa assina)
  */
-export function WhereToWatch({ titleId, signedIn }: { titleId: string; signedIn: boolean }) {
+export function WhereToWatch({
+  titleId,
+  signedIn,
+  seriesAvailability = false,
+}: {
+  titleId: string;
+  signedIn: boolean;
+  seriesAvailability?: boolean;
+}) {
   const [availability, setAvailability] = useState<Availability | null>(null),
     [subscribed, setSubscribed] = useState<number[] | null>(null),
     [error, setError] = useState(""),
@@ -41,7 +49,7 @@ export function WhereToWatch({ titleId, signedIn }: { titleId: string; signedIn:
   const included = !!availability && includedInSubscriptions(availability, subscribed ?? []);
   return (
     <section className="community where-to-watch" aria-labelledby="where-to-watch-heading">
-      <h3 id="where-to-watch-heading">Onde assistir</h3>
+      <h3 id="where-to-watch-heading">{seriesAvailability ? "Onde assistir à série" : "Onde assistir"}</h3>
       {!availability && !error && <p role="status">Procurando onde assistir…</p>}
       {error && (
         <p role="alert">

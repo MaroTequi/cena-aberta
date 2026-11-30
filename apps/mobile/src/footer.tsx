@@ -31,10 +31,13 @@ export function Footer() {
         const selected =
           href === path ||
           (href === "/perfil" &&
-            ["/meu-perfil", "/pagina-conta", "/biblioteca", "/mural"].includes(path)) ||
+            ["/meu-perfil", "/pagina-conta", "/biblioteca", "/mural"].includes(
+              path,
+            )) ||
           (href === "/explorar" &&
             ["/obra", "/temporadas", "/episodio"].includes(path));
-        const color = selected ? colors.accent : "#c4c8d0";
+        const central = href === "/selete";
+        const color = selected || central ? colors.accent : "#c4c8d0";
         return (
           <Pressable
             key={href}
@@ -47,11 +50,37 @@ export function Footer() {
             style={{
               flex: 1,
               alignItems: "center",
+              justifyContent: "flex-end",
               paddingVertical: 7,
               gap: 2,
             }}
           >
-            {href === "/perfil" ? (
+            {central ? (
+              <View
+                style={{
+                  minWidth: 48,
+                  height: 30,
+                  borderRadius: 10,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: colors.accent,
+                  borderWidth: 2,
+                  borderColor: selected ? colors.accent : colors.border,
+                }}
+              >
+                <Text
+                  accessible={false}
+                  style={{
+                    color: colors.bg,
+                    fontSize: 21,
+                    fontWeight: "800",
+                    lineHeight: 24,
+                  }}
+                >
+                  ▶
+                </Text>
+              </View>
+            ) : href === "/perfil" ? (
               <Avatar size={26} profile={profile.data} />
             ) : (
               <Text style={{ fontSize: 20, color }}>{icon}</Text>
@@ -60,7 +89,7 @@ export function Footer() {
               style={{
                 fontSize: 13,
                 color,
-                fontWeight: selected ? "700" : "500",
+                fontWeight: selected || central ? "700" : "500",
               }}
             >
               {label}

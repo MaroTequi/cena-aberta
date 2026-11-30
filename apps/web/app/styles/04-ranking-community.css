@@ -283,3 +283,42 @@
 .profile-ranking-link span:last-child {
   margin-inline-start: 0.35rem;
 }
+
+.work-review-editor,
+.work-review-card {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--input);
+  min-width: 0;
+}
+.work-review-card .review-text {
+  margin: 0;
+  max-width: 72ch;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.work-review-card .review-score {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.work-review-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.work-review-tools:empty {
+  display: none;
+}
+
+.work-review-editor textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.6;
+}

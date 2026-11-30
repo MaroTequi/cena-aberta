@@ -1,6 +1,7 @@
 import { embeddedHeaderScript, type AccountPageProps } from "./embedded-header";
 import { useHolidayWebView } from "./holiday-webview";
 import { useState } from "react";
+import { Linking } from "react-native";
 import { WebView } from "react-native-webview";
 import { Action, Copy, Screen } from "./ui";
 import { origin } from "./data";
@@ -25,9 +26,16 @@ export function AccountPage({ uri, title }: AccountPageProps) {
       sharedCookiesEnabled
       startInLoadingState
       setSupportMultipleWindows={false}
-      onShouldStartLoadWithRequest={({ url }) =>
-        url === "about:blank" || url.startsWith(origin + "/")
-      }
+      onShouldStartLoadWithRequest={({ url }) => {
+        if (url === "about:blank" || url.startsWith(origin + "/")) return true;
+        if (
+          url.startsWith("https://www.themoviedb.org/") ||
+          url.startsWith("https://www.justwatch.com/")
+        ) {
+          void Linking.openURL(url).catch(() => {});
+        }
+        return false;
+      }}
       onError={() => setError(true)}
     />
   );

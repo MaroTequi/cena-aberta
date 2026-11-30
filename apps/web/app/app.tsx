@@ -980,6 +980,14 @@ export function App({
                 </p>
                 <h2>{title.name}</h2>
                 <p>{title.summary || "Sinopse indisponível."}</p>
+                {(seriesPart || title.format === "movie" || title.format === "tv") && (
+                  <WhereToWatch
+                    key={"watch-" + (seriesPart?.seriesId ?? title.id)}
+                    titleId={seriesPart?.seriesId ?? title.id}
+                    signedIn={!!data?.profile}
+                    seriesAvailability={!!seriesPart}
+                  />
+                )}
                 <FilmFacts title={title} />
                 {(title.format === "movie" || title.format === "tv") && (
                   <TrailerButton key={"trailer-" + title.id} titleId={title.id} titleName={title.name} />
@@ -1134,9 +1142,6 @@ export function App({
             {title.format === "tv" && <SeriesSeasons key={"seasons-" + title.id} title={title.id} />}
             {chronology}
             {!!title.details?.people?.length && <WorkPeople people={title.details.people} titleId={title.id} />}
-            {(title.format === "movie" || title.format === "tv") && (
-              <WhereToWatch key={"watch-" + title.id} titleId={title.id} signedIn={!!data?.profile} />
-            )}
             {data?.profile && <TitleFriends key={"friends-" + title.id} titleId={title.id} watched={entry.watched} />}
             {community && (
               <section className="community" aria-labelledby="community-heading">
@@ -1155,7 +1160,7 @@ export function App({
                 <h4>Resenhas</h4>
                 {!community.reviews.length && <p className="muted">Nenhuma resenha publicada.</p>}
                 {community.reviews.map((review) => (
-                  <article className="record" key={review.username}>
+                  <article className="work-review-card" key={review.username}>
                     <div className="row review-author">
                       <button
                         className="review-author-link"
