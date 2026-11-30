@@ -1,3 +1,4 @@
+import { AccessScreen } from "../access-screen";
 import { useHoliday } from "../holiday";
 
 import { useRef, useState } from "react";
@@ -10,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { login } from "../data";
-import { Heading, Screen, gold, ink, paper, useAccount } from "../ui";
+import { Heading, gold, ink, paper, useAccount } from "../ui";
 
 export default function Login() {
   const { colors, enabled } = useHoliday();
@@ -40,7 +41,7 @@ export default function Login() {
   }
 
   return (
-    <Screen>
+    <AccessScreen>
       <View style={s.intro}>
         <View style={s.accent} />
         <Heading>Entrar</Heading>
@@ -139,7 +140,7 @@ export default function Login() {
           <Text style={s.buttonText}>{busy ? "Entrando…" : "Entrar"}</Text>
         </Pressable>
       </View>
-    </Screen>
+    </AccessScreen>
   );
 }
 

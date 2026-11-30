@@ -1,17 +1,9 @@
+import { AccessScreen } from "../access-screen";
 import { origin, onlineAvailable } from "../data";
 import { Redirect, router } from "expo-router";
 import { Pressable, Text, View, Platform, Linking } from "react-native";
 
-import {
-  Action,
-  Copy,
-  Label,
-  Screen,
-  gold,
-  ink,
-  paper,
-  useAccount,
-} from "../ui";
+import { Action, Copy, Label, gold, ink, paper, useAccount } from "../ui";
 
 export default function Landing() {
   const { real } = useAccount();
@@ -31,7 +23,7 @@ export default function Landing() {
     router.push(create ? "/cadastro" : "/login");
   }
   return (
-    <Screen>
+    <AccessScreen>
       <View style={{ gap: 14, paddingTop: 16 }}>
         <Label>FILMES · SÉRIES · ANIMES</Label>
         <Text
@@ -67,6 +59,6 @@ export default function Landing() {
         </Text>
       </Pressable>
       <Action title="Criar conta" onPress={() => openAccount(true)} />
-    </Screen>
+    </AccessScreen>
   );
 }

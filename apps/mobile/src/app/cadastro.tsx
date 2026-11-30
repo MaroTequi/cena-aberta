@@ -1,7 +1,8 @@
+import { AccessScreen } from "../access-screen";
 import { router } from "expo-router";
 import { useState } from "react";
 import { register } from "../data";
-import { Action, Copy, Field, Heading, Screen } from "../ui";
+import { Action, Copy, Field, Heading } from "../ui";
 
 export default function Cadastro() {
   const [email, setEmail] = useState(""),
@@ -22,7 +23,7 @@ export default function Cadastro() {
     }
   }
   return (
-    <Screen>
+    <AccessScreen>
       <Heading>Criar conta</Heading>
       {sent ? (
         <>
@@ -63,6 +64,6 @@ export default function Cadastro() {
           />
         </>
       )}
-    </Screen>
+    </AccessScreen>
   );
 }
