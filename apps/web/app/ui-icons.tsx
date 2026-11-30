@@ -2,6 +2,7 @@ export function UiIcon({
   name,
 }: {
   name:
+    | "finish"
     | "card"
     | "bell"
     | "room"
@@ -31,6 +32,12 @@ export function UiIcon({
     | "settings";
 }) {
   const paths = {
+    finish: (
+      <>
+        <path d="M4 21V4c5-4 10 4 16 0v11c-6 4-11-4-16 0" />
+        <path d="m9 9 2 2 4-4" />
+      </>
+    ),
     user: (
       <>
         <circle cx="12" cy="8" r="3.5" />

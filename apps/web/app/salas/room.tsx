@@ -52,6 +52,7 @@ type Room = {
   genres?: number[];
   subscribedOnly?: boolean;
   providerCount?: number;
+  suggestionsExhausted?: boolean;
   genre: number;
   id: string;
   name: string;
@@ -956,6 +957,17 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                     </div>
                     <p className="muted room-hint">Esquerda para passar · direita para curtir</p>
                   </>
+                ) : room.suggestionsExhausted || room.titles.length >= 1000 ? (
+                  <section className="panel" role="status">
+                    <UiIcon name="finish" />
+                    <h2>Fim da seleção</h2>
+                    <p>
+                      {room.titles.length >= 1000
+                        ? "A sala chegou ao limite de 1.000 obras."
+                        : "Acabaram as sugestões para os filtros desta sala. Vocês podem propor outros filtros para continuar."}
+                    </p>
+                    {matches.length > 0 && <p>Os matches do grupo estão em Veremos!</p>}
+                  </section>
                 ) : (
                   <section className="panel">
                     <h2>{done ? "Rodada concluída" : "Você terminou!"}</h2>

@@ -268,9 +268,9 @@ public class MovieRooms {
     }
     private void addSuggestions(String id) {
         var excluded=db.queryForList("select title from movie_room_title where room=?",String.class,id);
-        if(excluded.size()>=1000)fail(HttpStatus.CONFLICT,"Esta sala atingiu o limite de filmes. Crie outra sala.");
+        if(excluded.size()>=1000)return;
         int page=db.queryForObject("select suggestion_page from movie_room where id=?",Integer.class,id);
-        if(page>499)fail(HttpStatus.CONFLICT,"Não há mais sugestões nesta sala.");
+        if(page>499)return;
         var watched=db.queryForList("select distinct l.title from library l join movie_room_member m on m.actor=l.actor where m.room=? and l.watched=true limit 10000",String.class,id);
         var liked=db.queryForList("select title from movie_room_vote where room=? and liked=true group by title order by count(*) desc limit 40",String.class,id);
         try {
@@ -280,11 +280,10 @@ public class MovieRooms {
             if(response.statusCode()!=200)throw new IllegalStateException();
             var data=mapper.readTree(response.body());int position=excluded.size();
             var added=new HashSet<>(excluded);
-            for(var film:data.path("items"))if(matchesType(film,(String)settings.get("media_type"))&&added.add(film.path("id").asText())){
+            for(var film:data.path("items"))if(position<1000&&matchesType(film,(String)settings.get("media_type"))&&added.add(film.path("id").asText())){
                 db.update("insert into movie_room_title(room,title,position,snapshot) values(?,?,?,?)",id,film.path("id").asText(),position++,film.toString());
             }
-            db.update("update movie_room set suggestion_page=? where id=?",data.path("nextPage").asInt(page+2),id);
-            if(position==excluded.size())fail(HttpStatus.CONFLICT,"Nenhuma sugestão nova encontrada. Tente outra rodada mais tarde.");
+            db.update("update movie_room set suggestion_page=? where id=?",data.path("exhausted").asBoolean()?501:data.path("nextPage").asInt(page+2),id);
         }catch(ResponseStatusException e){throw e;}catch(Exception e){if(e instanceof InterruptedException)Thread.currentThread().interrupt();fail(HttpStatus.SERVICE_UNAVAILABLE,"Sugestões indisponíveis. Seus votos foram preservados; tente novamente.");}
     }
     @PostMapping("/{id}/more")
@@ -332,6 +331,7 @@ public class MovieRooms {
         }
         result.put("subscribedOnly",subscribedOnly(r));
         // Só a quantidade: a lista revelaria a outros participantes o que cada pessoa assina.
+        result.put("suggestionsExhausted",((Number)r.get("suggestion_page")).intValue()>499);
         result.put("providerCount",providers(id).size());
         var titles=db.queryForList("select snapshot from movie_room_title where room=? order by position",String.class,id);
         result.put("titles",titles.stream().map(s->{try{return mapper.readTree(s);}catch(Exception e){throw new IllegalStateException(e);}}).toList());
