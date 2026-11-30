@@ -1,11 +1,72 @@
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Pressable, Text, View , AccessibilityInfo, Animated, Easing, ScrollView } from "react-native";
 import { catalog, type CatalogType, type Title } from "./data";
+import { useHoliday } from "./holiday";
 import { Poster } from "./poster";
 import { Copy, Action, paper } from "./ui";
 
 const perSlide = 9;
+const titleStyle = {
+  color: paper,
+  fontWeight: "700" as const,
+  fontSize: 15,
+  lineHeight: 20,
+};
+function SlidingTitle({
+  name,
+  active,
+  reduceMotion,
+}: {
+  name: string;
+  active: boolean;
+  reduceMotion: boolean;
+}) {
+  const [width, setWidth] = useState(0),
+    [textWidth, setTextWidth] = useState(0);
+  const [translation] = useState(() => new Animated.Value(0));
+  const overflow = Math.max(0, textWidth - width);
+  useEffect(() => {
+    translation.setValue(0);
+    if (!active || reduceMotion || !width || overflow < 1) return;
+    const move = (toValue: number) =>
+      Animated.timing(translation, {
+        toValue,
+        duration: Math.max(1300, overflow * 42),
+        delay: 1000,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+        isInteraction: false,
+      });
+    const animation = Animated.loop(
+      Animated.sequence([move(-overflow), move(0)]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [active, reduceMotion, width, overflow, translation]);
+  if (reduceMotion) return <Text style={titleStyle}>{name}</Text>;
+  return (
+    <View
+      style={{ overflow: "hidden" }}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      <ScrollView
+        horizontal
+        scrollEnabled={false}
+        pointerEvents="none"
+        showsHorizontalScrollIndicator={false}
+        onContentSizeChange={(w) => setTextWidth(w)}
+      >
+        <Animated.Text
+          numberOfLines={1}
+          style={[titleStyle, { transform: [{ translateX: translation }] }]}
+        >
+          {name}
+        </Animated.Text>
+      </ScrollView>
+    </View>
+  );
+}
 type Props = {
   query: string;
   type: CatalogType;
@@ -13,6 +74,24 @@ type Props = {
   streaming: boolean;
 };
 export function CatalogSwiper({ query, type, genre, streaming }: Props) {
+  const { colors } = useHoliday();
+  const [reduceMotion, setReduceMotion] = useState(true);
+  useEffect(() => {
+    let active = true;
+    const sub = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduceMotion,
+    );
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (active) setReduceMotion(value);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
   const [width, setWidth] = useState(0),
     [slide, setSlide] = useState(0),
     [titles, setTitles] = useState<Title[]>([]),
@@ -118,23 +197,25 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
                     accessibilityRole="button"
                     accessibilityLabel={t.name}
                     key={t.id}
-                    style={{ width: "32%", gap: 5 }}
+                    style={({ pressed }) => ({
+                      width: "32%",
+                      padding: 4,
+                      gap: 5,
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: pressed ? colors.accent : colors.border,
+                      backgroundColor: pressed ? colors.pressed : colors.panel,
+                    })}
                     onPress={() =>
                       router.push({ pathname: "/obra", params: { id: t.id } })
                     }
                   >
                     <Poster title={t} />
-                    <Text
-                      numberOfLines={2}
-                      style={{
-                        color: paper,
-                        fontSize: 15,
-                        lineHeight: 20,
-                        fontWeight: "700",
-                      }}
-                    >
-                      {t.name}
-                    </Text>
+                    <SlidingTitle
+                      name={t.name}
+                      active={slide === index}
+                      reduceMotion={reduceMotion}
+                    />
                     <Copy>{t.year}</Copy>
                   </Pressable>
                 ))}
@@ -143,7 +224,8 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
         />
       )}
       {count > 1 && (
-        <Text
+        <View
+          accessible
           accessibilityRole="adjustable"
           accessibilityLabel="Página do catálogo"
           accessibilityValue={{ min: 1, max: count, now: slide + 1 }}
@@ -162,10 +244,31 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
               animated: true,
             })
           }
-          style={{ textAlign: "center", color: paper }}
+          style={{
+            flexDirection: "row",
+            justifyContent: "center",
+            alignItems: "center",
+            gap: 5,
+            minHeight: 28,
+          }}
         >
-          Página {slide + 1}
-        </Text>
+          {Array.from({ length: Math.min(count, 5) }, (_, i) => {
+            const page =
+              Math.min(Math.max(slide - 2, 0), Math.max(count - 5, 0)) + i;
+            return (
+              <View
+                key={page}
+                style={{
+                  width: page === slide ? 20 : 7,
+                  height: 7,
+                  borderRadius: 4,
+                  backgroundColor:
+                    page === slide ? colors.accent : colors.border,
+                }}
+              />
+            );
+          })}
+        </View>
       )}
       {!!error && (
         <>
