@@ -95,9 +95,13 @@ export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: 
     <section className="panel" aria-labelledby="monthly-reviews-heading">
       <h2 id="monthly-reviews-heading">{linkToPage ? <a href="/resenhas">Resenhas</a> : "Resenhas"}</h2>
       {entries === null ? (
-        <p role="status"><UiIcon name="review" /> Não foi possível carregar as resenhas agora.</p>
+        <p role="status">
+          <UiIcon name="review" /> Não foi possível carregar as resenhas agora.
+        </p>
       ) : entries.length === 0 ? (
-        <p className="muted"><UiIcon name="review" /> Ainda não há resenhas públicas de obras lançadas neste mês.</p>
+        <p className="muted">
+          <UiIcon name="review" /> Ainda não há resenhas públicas de obras lançadas neste mês.
+        </p>
       ) : (
         entries.map((item) => (
           <article className="record monthly-review" key={JSON.stringify([item.title, item.username])}>

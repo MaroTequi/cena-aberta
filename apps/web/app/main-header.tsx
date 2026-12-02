@@ -70,7 +70,13 @@ export function MainHeader({
           />
         )}
         <button className="logo" onClick={() => onCategory("all")}>
-          <Image src="/brand.png" width={169} height={34} alt="Cena Aberta" style={{ maxWidth: "100%", height: "auto", borderRadius: 5 }} />
+          <Image
+            src="/brand.png"
+            width={169}
+            height={34}
+            alt="Cena Aberta"
+            style={{ maxWidth: "100%", height: "auto", borderRadius: 5 }}
+          />
         </button>
         {authenticated && <HeaderSearch />}
         <nav aria-label="Navegação principal">

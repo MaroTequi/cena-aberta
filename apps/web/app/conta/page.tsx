@@ -176,7 +176,13 @@ export default function Conta() {
     <main className="wrap account-page">
       <section className="panel account-panel" aria-labelledby="account-title">
         <Link className="account-brand" href="/">
-          <Image src="/brand.png" width={169} height={34} alt="Cena Aberta" style={{ maxWidth: "100%", height: "auto", borderRadius: 5 }} />
+          <Image
+            src="/brand.png"
+            width={169}
+            height={34}
+            alt="Cena Aberta"
+            style={{ maxWidth: "100%", height: "auto", borderRadius: 5 }}
+          />
         </Link>
         <h1 id="account-title">{title}</h1>
         <p className="account-description">{description}</p>

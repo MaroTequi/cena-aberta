@@ -174,7 +174,9 @@ export function ProfileForm({
           defaultValue={profile?.username}
           aria-describedby="username-help"
         />
-        <small id="username-help">Use de 3 a 32 letras sem acento ou números, sem espaços. O @ aparece automaticamente.</small>
+        <small id="username-help">
+          Use de 3 a 32 letras sem acento ou números, sem espaços. O @ aparece automaticamente.
+        </small>
       </label>
       {profile && (
         <label>
