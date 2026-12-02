@@ -10,8 +10,14 @@ import {
 } from "react-native";
 import { useHoliday } from "./holiday";
 
+export const accessTextShadow = {
+  textShadowColor: "#000000",
+  textShadowOffset: { width: 0, height: 2 },
+  textShadowRadius: 4,
+};
+
 export function AccessScreen({ children }: PropsWithChildren) {
-  const { colors, enabled } = useHoliday();
+  const { colors } = useHoliday();
   const viewport = useRef<React.ComponentRef<typeof View>>(null);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
@@ -52,21 +58,11 @@ export function AccessScreen({ children }: PropsWithChildren) {
   }, []);
   return (
     <ImageBackground
-      source={require("../assets/cinema-access.jpg")}
+      source={require("../assets/cinema-ilustrado.jpg")}
       resizeMode="cover"
+      imageStyle={{ opacity: 0.72 }}
       style={[styles.screen, { backgroundColor: colors.bg }]}
     >
-      <View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            backgroundColor: enabled
-              ? "rgba(6, 21, 17, 0.40)"
-              : "rgba(10, 12, 19, 0.42)",
-          },
-        ]}
-      />
       <View
         ref={viewport}
         collapsable={false}

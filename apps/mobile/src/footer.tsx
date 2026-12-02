@@ -1,14 +1,14 @@
 import { useHoliday } from "./holiday";
 import { Avatar, useProfile } from "./profile";
 import { router, usePathname } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const tabs = [
-  ["/explorar", "Explorar", "◈"],
-  ["/noticias", "Notícias", "▤"],
+  ["/explorar", "Explorar", require("../assets/profile-menu/compass.png")],
+  ["/noticias", "Notícias", require("../assets/profile-menu/feed.png")],
   ["/selete", "Sélete", "▸"],
-  ["/resenhas", "Resenhas", "★"],
+  ["/resenhas", "Resenhas", require("../assets/profile-menu/review.png")],
 
   ["/perfil", "Perfil", ""],
 ] as const;
@@ -50,7 +50,8 @@ export function Footer() {
             style={{
               flex: 1,
               alignItems: "center",
-              justifyContent: "flex-end",
+              justifyContent: central ? "center" : "flex-end",
+              minHeight: 56,
               paddingVertical: 7,
               gap: 2,
             }}
@@ -58,42 +59,33 @@ export function Footer() {
             {central ? (
               <View
                 style={{
-                  minWidth: 48,
-                  height: 30,
-                  borderRadius: 10,
+                  width: 48,
+                  height: 48,
+                  borderRadius: 15,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: colors.accent,
-                  borderWidth: 2,
-                  borderColor: selected ? colors.accent : colors.border,
+                  backgroundColor: selected ? colors.accent : colors.panel,
+                  borderWidth: 1.5,
+                  borderColor: colors.accent,
                 }}
               >
-                <Text
-                  accessible={false}
-                  style={{
-                    color: colors.bg,
-                    fontSize: 21,
-                    fontWeight: "800",
-                    lineHeight: 24,
-                  }}
-                >
-                  ▶
-                </Text>
+                <Image accessible={false} source={require("../assets/profile-menu/selete.png")}
+                  style={{ width: 31, height: 31, tintColor: selected ? colors.bg : colors.accent }} />
               </View>
             ) : href === "/perfil" ? (
               <Avatar size={26} profile={profile.data} />
             ) : (
-              <Text style={{ fontSize: 20, color }}>{icon}</Text>
+              <Image accessible={false} source={icon} style={{ width: 24, height: 24, tintColor: color }} />
             )}
-            <Text
+            {!central && <Text
               style={{
                 fontSize: 13,
                 color,
-                fontWeight: selected || central ? "700" : "500",
+                fontWeight: selected ? "700" : "500",
               }}
             >
               {label}
-            </Text>
+            </Text>}
           </Pressable>
         );
       })}

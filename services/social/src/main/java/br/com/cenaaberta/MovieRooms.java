@@ -87,6 +87,8 @@ public class MovieRooms {
         var targets=db.queryForList("select p.actor from friendship f join profile p on p.actor=case when f.requester=? then f.recipient else f.requester end where (f.requester=? or f.recipient=?) and f.status='accepted' and p.active=true and p.username=?",String.class,actor,actor,actor,input.username());
         if(targets.isEmpty())fail(HttpStatus.FORBIDDEN,"Você só pode convidar seus amigos.");
         String target=targets.getFirst();
+        if(db.queryForList("select id from friendship where status='accepted' and ((requester=? and recipient=?) or (requester=? and recipient=?)) for update",actor,target,target,actor).isEmpty())
+            fail(HttpStatus.FORBIDDEN,"Você só pode convidar seus amigos.");
         if(member(id,target))return Map.of("joined",true);
         if(db.queryForObject("select count(*) from movie_room_invitation where room=? and recipient=?",Integer.class,id,target)>0)return Map.of("invited",true);
         if(db.queryForObject("select count(*) from movie_room_member where room=?",Integer.class,id)>=8)fail(HttpStatus.CONFLICT,"A sala já tem 8 participantes.");

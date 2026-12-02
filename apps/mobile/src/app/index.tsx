@@ -47,7 +47,7 @@ const steps = [
     body: "Leia as últimas resenhas, visite o perfil de quem escreveu e adicione amigos. No mural, acompanhe o que sua turma anda assistindo.",
     previewTitle: "Na comunidade",
     rows: [
-      ["★", "Resenhas"],
+      ["", "Resenhas"],
       ["◎", "Meus amigos"],
       ["▤", "Mural"],
     ],
@@ -97,7 +97,12 @@ function Preview({ step }: { step: number }) {
           <Text style={s.panelTitle}>{steps[step].previewTitle}</Text>
           {steps[step].rows?.map(([icon, label]) => (
             <View key={label} style={s.row}>
-              <Text style={s.number}>{icon}</Text>
+              {label === "Resenhas" ? (
+                <Image accessible={false} source={require("../../assets/profile-menu/review.png")}
+                  style={{ width: 18, height: 18, tintColor: gold }} />
+              ) : (
+                <Text style={s.number}>{icon}</Text>
+              )}
               <Text style={s.item}>{label}</Text>
             </View>
           ))}
@@ -176,12 +181,7 @@ export default function Onboarding() {
       <Lights />
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.brand}>
-          <Image
-            accessible={false}
-            source={require("../../assets/icon.png")}
-            style={s.logo}
-          />
-          <Text style={s.wordmark}>Cena Aberta</Text>
+          <Image accessibilityLabel="Cena Aberta" source={require("../../assets/brand.png")} style={s.logo} />
         </View>
         <View style={s.story}>
           <View
@@ -282,7 +282,7 @@ const s = StyleSheet.create({
     gap: 24,
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 8 },
-  logo: { width: 34, height: 34 },
+  logo: { width: 169, height: 34, borderRadius: 5 },
   wordmark: { fontSize: 18, fontWeight: "800", color: paper },
   link: { paddingHorizontal: 8, minHeight: 48, justifyContent: "center" },
   linkText: { fontSize: 16, color: paper },

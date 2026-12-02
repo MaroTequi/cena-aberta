@@ -39,22 +39,48 @@ public class Friends {
  @GetMapping("/search") List<Map<String,Object>> search(@RequestHeader("X-Actor") String actor,@RequestParam String q){
   if(q==null||q.strip().length()<2||q.length()>80)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Digite pelo menos 2 caracteres.");
   String term="%"+q.strip().toLowerCase(Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_")+"%";
-  return db.queryForList("select p.username,p.name,p.avatar,f.id,f.status,f.requester from profile p left join friendship f on (f.requester=? and f.recipient=p.actor) or (f.recipient=? and f.requester=p.actor) where p.active=true and p.actor<>? and (lower(p.username) like ? escape '!' or lower(p.name) like ? escape '!') order by p.username limit 30",actor,actor,actor,term,term).stream().map(r->person(r,actor)).toList();
+  return db.queryForList("select p.username,p.name,p.avatar,f.id,f.status,f.requester from profile p left join friendship f on (f.requester=? and f.recipient=p.actor) or (f.recipient=? and f.requester=p.actor) where p.active=true and p.actor<>?" + VISIBLE_PERSON + " and (lower(p.username) like ? escape '!' or lower(p.name) like ? escape '!') order by p.username limit 30",actor,actor,actor,actor,actor,term,term).stream().map(r->person(r,actor)).toList();
  }
  @GetMapping("/status") Map<String,Object> status(@RequestHeader("X-Actor") String actor,@RequestParam String username){
-  var rows=db.queryForList("select p.username,p.name,p.avatar,f.id,f.status,f.requester from profile p left join friendship f on (f.requester=? and f.recipient=p.actor) or (f.recipient=? and f.requester=p.actor) where p.active=true and p.actor<>? and p.username=?",actor,actor,actor,username);
+  var rows=db.queryForList("select p.username,p.name,p.avatar,f.id,f.status,f.requester from profile p left join friendship f on (f.requester=? and f.recipient=p.actor) or (f.recipient=? and f.requester=p.actor) where p.active=true and p.actor<>?" + VISIBLE_PERSON + " and p.username=?",actor,actor,actor,actor,actor,username);
   if(rows.isEmpty())fail(HttpStatus.NOT_FOUND);return person(rows.getFirst(),actor);
  }
  @PostMapping @Transactional Map<String,String> invite(@RequestHeader("X-Actor") String actor,@RequestBody Invitation input){
-  if(input.username()==null||input.username().length()>32)fail(HttpStatus.BAD_REQUEST);
-  var people=db.queryForList("select actor from profile where username=? and active=true",String.class,input.username());
-  if(people.isEmpty())fail(HttpStatus.NOT_FOUND);String target=people.getFirst();if(target.equals(actor))fail(HttpStatus.BAD_REQUEST);
-  // Lock both profiles in the same order so simultaneous requests cannot create reverse duplicates.
-  for(String id:new TreeSet<>(List.of(actor,target)))db.queryForList("select actor from profile where actor=? for update",id);
+  String target=lockPair(actor,input.username());
+  if (db.queryForObject("select count(*) from person_block where (blocker=? and blocked=?) or (blocker=? and blocked=?)",Integer.class,actor,target,target,actor)>0)
+   fail(HttpStatus.FORBIDDEN);
   var existing=db.queryForList("select id from friendship where (requester=? and recipient=?) or (requester=? and recipient=?)",String.class,actor,target,target,actor);
   if(!existing.isEmpty())return Map.of("id",existing.getFirst());
   if(db.queryForObject("select count(*) from friendship where requester=? and status='pending'",Integer.class,actor)>=50)throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Você já tem 50 pedidos pendentes.");
   String id=UUID.randomUUID().toString();db.update("insert into friendship(id,requester,recipient) values(?,?,?)",id,actor,target);return Map.of("id",id);
+ }
+ private String lockPair(String actor,String username){
+  if(username==null||username.length()>32)fail(HttpStatus.BAD_REQUEST);
+  var people=db.queryForList("select actor from profile where username=? and active=true",String.class,username);
+  if(people.isEmpty())fail(HttpStatus.NOT_FOUND);String target=people.getFirst();if(target.equals(actor))fail(HttpStatus.BAD_REQUEST);
+  // Lock both profiles in the same order so simultaneous requests cannot create reverse duplicates.
+  for(String id:new TreeSet<>(List.of(actor,target)))db.queryForList("select actor from profile where actor=? for update",id);
+  return target;
+ }
+ private static final String VISIBLE_PERSON = " and not exists (select 1 from person_block b where (b.blocker=? and b.blocked=p.actor) or (b.blocked=? and b.blocker=p.actor)) ";
+ @GetMapping("/blocked")
+ Map<String,Object> blocked(@RequestHeader("X-Actor") String actor,@RequestParam(defaultValue="0") int offset){
+  if(offset<0||offset>100000)fail(HttpStatus.BAD_REQUEST);
+  var rows=db.queryForList("select p.username,p.name,p.avatar from person_block b join profile p on p.actor=b.blocked where b.blocker=? and p.active=true order by p.username limit 51 offset ?",actor,offset);
+  return Map.of("items",rows.stream().limit(50).toList(),"hasMore",rows.size()>50);
+ }
+ @PutMapping("/blocked/{username}") @Transactional
+ void block(@RequestHeader("X-Actor") String actor,@PathVariable String username){
+  String target=lockPair(actor,username);
+  if(db.queryForObject("select count(*) from person_block where blocker=? and blocked=?",Integer.class,actor,target)==0)
+   db.update("insert into person_block(blocker,blocked) values(?,?)",actor,target);
+  db.update("delete from friendship where (requester=? and recipient=?) or (requester=? and recipient=?)",actor,target,target,actor);
+  db.update("delete from movie_room_invitation where (sender=? and recipient=?) or (sender=? and recipient=?)",actor,target,target,actor);
+ }
+ @DeleteMapping("/blocked/{username}") @Transactional
+ void unblock(@RequestHeader("X-Actor") String actor,@PathVariable String username){
+  String target=lockPair(actor,username);
+  db.update("delete from person_block where blocker=? and blocked=?",actor,target);
  }
  @PutMapping("/{id}") @Transactional Map<String,String> decide(@RequestHeader("X-Actor") String actor,@PathVariable String id,@RequestBody Decision input){
   var rows=db.queryForList("select * from friendship where id=? for update",id);if(rows.isEmpty())fail(HttpStatus.NOT_FOUND);var row=rows.getFirst();

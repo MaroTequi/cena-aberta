@@ -44,6 +44,7 @@ public class Recommendations {
         if(!sentBefore.isEmpty()) return sent(sentBefore.getFirst(),friend,true);
         var title=catalog.titles(List.of(input.title()),false).get(input.title());
         actors.lockActive(actor);
+        if(!Friendships.accepted(db,actor,recipient)) fail(HttpStatus.FORBIDDEN,"Disponível apenas para amigos.");
         var existing=db.queryForList("select id from recommendation where sender=? and recipient=? and title=?",String.class,actor,recipient,input.title());
         if(!existing.isEmpty()) return sent(existing.getFirst(),friend,true);
         if(db.queryForObject("select count(*) from recommendation where sender=? and created>?",Integer.class,actor,OffsetDateTime.now(ZoneOffset.UTC).minusHours(24))>=DAILY_LIMIT)

@@ -6,7 +6,7 @@ export function Poster({
   title,
   large = false,
 }: {
-  title: Title;
+  title: Pick<Title, "name" | "poster">;
   large?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -36,9 +36,11 @@ export function Poster({
         />
       ) : (
         <Text
+          numberOfLines={3}
           style={{
             color: gold,
             fontSize: 18,
+            paddingHorizontal: 6,
             textAlign: "center",
             fontWeight: "700",
           }}

@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1 CONTAINER_BUILD=1
+ARG NEXT_PUBLIC_GOOGLE_PLAY_LISTED=false
 RUN npm run build
 FROM node:24-alpine
 WORKDIR /app

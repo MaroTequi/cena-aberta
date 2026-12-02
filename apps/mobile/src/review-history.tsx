@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { WebView } from "react-native-webview";
 import { router } from "expo-router";
 import { origin } from "./data";
-import { Action, Copy, Heading, Screen } from "./ui";
+import { Action, Copy, Heading, LoadingScreen, Screen } from "./ui";
 import { reviewSelector, reviewStyles } from "./review-document";
 
 const url = origin + "/resenhas";
@@ -78,9 +78,8 @@ export default function ReviewHistory() {
         }}
       />
       {state === "loading" && (
-        <View style={{ position: "absolute", top: 20, left: 22 }}>
-          <Heading>Resenhas</Heading>
-          <Copy>Carregando…</Copy>
+        <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}>
+          <LoadingScreen full title="Resenhas" />
         </View>
       )}
     </View>

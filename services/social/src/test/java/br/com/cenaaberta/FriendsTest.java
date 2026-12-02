@@ -9,6 +9,22 @@ class FriendsTest {
  @BeforeEach void setup(){
  db=TestDatabase.migrated();for(String a:List.of("ana","bia","caio"))db.update("insert into profile(actor,username,name) values(?,?,?)",a,a,a);service=new Friends(db);
  }
+ @Test void blockingRemovesFriendshipAndPreventsInvitationsInBothDirections(){
+  String id=service.invite("ana",new Friends.Invitation("bia")).get("id");
+  service.decide("bia",id,new Friends.Decision("accept"));
+  service.block("ana","bia");
+  service.block("ana","bia");
+  assertEquals(1,((List<?>)service.blocked("ana",0).get("items")).size());
+  assertTrue(((List<?>)service.list("bia",0).get("items")).isEmpty());
+  assertTrue(service.search("bia","ana").isEmpty());
+  assertThrows(ResponseStatusException.class,()->service.invite("bia",new Friends.Invitation("ana")));
+  assertThrows(ResponseStatusException.class,()->service.invite("ana",new Friends.Invitation("bia")));
+  service.unblock("bia","ana");
+  assertThrows(ResponseStatusException.class,()->service.invite("bia",new Friends.Invitation("ana")));
+  service.unblock("ana","bia");
+  assertEquals("none",service.status("ana","bia").get("relationship"));
+  service.invite("bia",new Friends.Invitation("ana"));
+ }
  @Test void responsesNotifyOnlyRequesterUntilRead(){
   db.update("delete from profile");
   for(String actor:List.of("ana-12345678","bia-12345678","caio-12345678")) TestDatabase.profile(db,actor);

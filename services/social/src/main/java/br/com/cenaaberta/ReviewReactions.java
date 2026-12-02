@@ -116,7 +116,7 @@ public class ReviewReactions {
         var rows=db.queryForList("""
             select l.actor from library l join profile p on p.actor=l.actor
             where p.username=? and p.active=true and l.title=? and l.review is not null and l.evaluation_public=true and l.hidden=false
-            """,String.class,ProfileFields.username(username),title);
+            """,String.class,ProfileFields.lookupUsername(username),title);
         if(rows.isEmpty()) fail(HttpStatus.NOT_FOUND,"Resenha não encontrada.");
         return rows.getFirst();
     }

@@ -1,8 +1,8 @@
-import { router } from "expo-router";
-import { AccessScreen } from "../access-screen";
+import { router, useFocusEffect } from "expo-router";
+import { AccessScreen, accessTextShadow } from "../access-screen";
 import { useHoliday } from "../holiday";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   Keyboard,
   Pressable,
@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { login } from "../data";
+import { checkPasswordRecovery, login } from "../data";
 import { Heading, gold, ink, paper, useAccount } from "../ui";
 
 export default function Login() {
@@ -24,7 +24,27 @@ export default function Login() {
     [error, setError] = useState("");
   const [focused, setFocused] = useState<"email" | "password" | null>(null);
   const passwordField = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const disabled = busy || !email.trim() || !password;
+  const [checkingRecovery, setCheckingRecovery] = useState(false);
+  const checking = useRef(false);
+  const focusVersion = useRef(0);
+  useFocusEffect(useCallback(() => () => { focusVersion.current += 1; }, []));
+  async function openRecovery() {
+    if (checking.current) return;
+    const version = focusVersion.current;
+    checking.current = true;
+    setCheckingRecovery(true);
+    setError("");
+    try {
+      await checkPasswordRecovery();
+      if (focusVersion.current === version) router.push("/recuperar-senha");
+    } catch (e) {
+      if (focusVersion.current === version) setError((e as Error).message);
+    } finally {
+      checking.current = false;
+      setCheckingRecovery(false);
+    }
+  }
+  const disabled = checkingRecovery || busy || !email.trim() || !password;
 
   async function submit() {
     if (disabled) return;
@@ -45,7 +65,7 @@ export default function Login() {
     <AccessScreen>
       <View style={s.intro}>
         <View style={s.accent} />
-        <Heading>Entrar</Heading>
+        <Heading style={accessTextShadow}>Entrar</Heading>
       </View>
       <View
         style={[
@@ -123,8 +143,9 @@ export default function Login() {
           </View>
           <Pressable
             accessibilityRole="link"
-            disabled={busy}
-            onPress={() => router.push("/recuperar-senha")}
+            disabled={busy || checkingRecovery}
+            accessibilityState={{ busy: checkingRecovery, disabled: busy || checkingRecovery }}
+            onPress={openRecovery}
             style={{
               alignSelf: "flex-end",
               minHeight: 44,
@@ -132,7 +153,7 @@ export default function Login() {
             }}
           >
             <Text style={{ color: colors.accent, fontWeight: "600" }}>
-              Esqueci minha senha
+              {checkingRecovery ? "Verificando serviço…" : "Esqueci minha senha"}
             </Text>
           </Pressable>
         </View>

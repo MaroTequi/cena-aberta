@@ -1,3 +1,4 @@
+import { UiIcon } from "./ui-icons";
 import "server-only";
 import { ReviewReport } from "./review-report";
 import { Poster } from "./poster";
@@ -94,9 +95,9 @@ export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: 
     <section className="panel" aria-labelledby="monthly-reviews-heading">
       <h2 id="monthly-reviews-heading">{linkToPage ? <a href="/resenhas">Resenhas</a> : "Resenhas"}</h2>
       {entries === null ? (
-        <p role="status">Não foi possível carregar as resenhas agora.</p>
+        <p role="status"><UiIcon name="review" /> Não foi possível carregar as resenhas agora.</p>
       ) : entries.length === 0 ? (
-        <p className="muted">Ainda não há resenhas públicas de obras lançadas neste mês.</p>
+        <p className="muted"><UiIcon name="review" /> Ainda não há resenhas públicas de obras lançadas neste mês.</p>
       ) : (
         entries.map((item) => (
           <article className="record monthly-review" key={JSON.stringify([item.title, item.username])}>
@@ -107,27 +108,31 @@ export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: 
               </h3>
               <div className="monthly-review-body">
                 <small className="monthly-review-author">
-                  <ProfileAvatar name={item.name} avatar={item.avatar} />
-                  <span>{item.name}</span>
-                  {item.rating != null && <ReviewStars rating={item.rating} />}
-                  {item.review_published_at && (
-                    <>
-                      {" "}
-                      ·{" "}
-                      <time dateTime={item.review_published_at}>
-                        {reviewDate.format(new Date(item.review_published_at))}
-                      </time>
-                    </>
+                  <span className="monthly-review-person">
+                    <ProfileAvatar name={item.name} avatar={item.avatar} />
+                    <span>{item.name}</span>
+                  </span>
+                  {(item.rating != null || item.review_published_at) && (
+                    <span className="monthly-review-meta">
+                      {item.rating != null && <ReviewStars rating={item.rating} />}
+                      {item.review_published_at && (
+                        <time dateTime={item.review_published_at}>
+                          {reviewDate.format(new Date(item.review_published_at))}
+                        </time>
+                      )}
+                    </span>
                   )}
                 </small>
-                {item.spoiler ? (
-                  <details>
-                    <summary>Revelar spoiler</summary>
+                <div className="monthly-review-content">
+                  {item.spoiler ? (
+                    <details>
+                      <summary>Revelar spoiler</summary>
+                      <div className="review-text">{item.review}</div>
+                    </details>
+                  ) : (
                     <div className="review-text">{item.review}</div>
-                  </details>
-                ) : (
-                  <div className="review-text">{item.review}</div>
-                )}
+                  )}
+                </div>
               </div>
               {viewer && !item.own && (
                 <ReviewReport key={item.version} title={item.title} username={item.username} version={item.version} />

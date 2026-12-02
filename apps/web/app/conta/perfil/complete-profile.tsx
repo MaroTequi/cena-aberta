@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import { returnPath } from "../../../lib/return-path";
 import { signOut } from "next-auth/react";
@@ -29,7 +30,7 @@ export function CompleteProfile() {
   return (
     <main className="wrap account-page">
       <section className="panel account-panel">
-        <span className="account-brand">Cena Aberta</span>
+        <Image src="/brand.png" width={169} height={34} alt="Cena Aberta" style={{ maxWidth: "100%", height: "auto", borderRadius: 5 }} />
         <h1>Complete seu perfil</h1>
         <p className="account-description">Escolha seu nome e usuário para começar. A imagem é opcional.</p>
         {error && (

@@ -268,11 +268,11 @@ export function App({
   useEffect(() => {
     if (!data?.profile || !pageTitle) return;
     let current = true;
-    api<{ items: { title: string; tier: number }[]; automatic: RankedSeries[] }>("me/ranking")
+    api<{ items: { title: string; tier: number }[]; automatic?: RankedSeries[] }>("me/ranking")
       .then((result) => {
         if (current) {
           setRankItems(result.items);
-          setRankedSeries(result.automatic);
+          setRankedSeries(result.automatic ?? []);
         }
       })
       .catch((error) => {
@@ -979,7 +979,6 @@ export function App({
                     : workKind(title).toLocaleUpperCase("pt-BR") + " · " + (title.year || "ANO INDISPONÍVEL")}
                 </p>
                 <h2>{title.name}</h2>
-                <p>{title.summary || "Sinopse indisponível."}</p>
                 {(seriesPart || title.format === "movie" || title.format === "tv") && (
                   <WhereToWatch
                     key={"watch-" + (seriesPart?.seriesId ?? title.id)}
@@ -988,6 +987,7 @@ export function App({
                     seriesAvailability={!!seriesPart}
                   />
                 )}
+                <p>{title.summary || "Sinopse indisponível."}</p>
                 <FilmFacts title={title} />
                 {(title.format === "movie" || title.format === "tv") && (
                   <TrailerButton key={"trailer-" + title.id} titleId={title.id} titleName={title.name} />

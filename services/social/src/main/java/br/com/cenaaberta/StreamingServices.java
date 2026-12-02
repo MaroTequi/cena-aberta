@@ -44,13 +44,17 @@ public class StreamingServices {
     @Transactional
     Map<String,Object> save(@RequestHeader("X-Actor") String actor,@RequestBody ProvidersInput input) {
         actors.lockActive(actor);
-        if(input.providers()==null) fail(HttpStatus.BAD_REQUEST,"Informe os serviços.");
-        if(input.providers().stream().anyMatch(provider -> provider==null || provider<1)) fail(HttpStatus.BAD_REQUEST,"Serviço de streaming inválido.");
-        var selected=new TreeSet<>(input.providers());
+        replace(db,actor,input.providers());
+        return Map.of("providers",saved(actor));
+    }
+
+    static void replace(JdbcTemplate db,String actor,List<Integer> providers) {
+        if(providers==null) fail(HttpStatus.BAD_REQUEST,"Informe os serviços.");
+        if(providers.stream().anyMatch(provider -> provider==null || provider<1)) fail(HttpStatus.BAD_REQUEST,"Serviço de streaming inválido.");
+        var selected=new TreeSet<>(providers);
         if(selected.size()>MAX_PROVIDERS) fail(HttpStatus.BAD_REQUEST,"Escolha até "+MAX_PROVIDERS+" serviços.");
         db.update("delete from actor_provider where actor=?",actor);
         for(int provider:selected) db.update("insert into actor_provider(actor,provider) values(?,?)",actor,provider);
-        return Map.of("providers",saved(actor));
     }
 
     private List<Integer> saved(String actor) {

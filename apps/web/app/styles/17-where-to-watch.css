@@ -1,8 +1,63 @@
 /* Onde assistir, seletor de streamings e filtro das salas */
+.where-to-watch {
+  margin-block: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.where-to-watch-toggle {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: inherit;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 700;
+}
+.where-to-watch-toggle::-webkit-details-marker {
+  display: none;
+}
+.where-to-watch-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.where-to-watch-icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--accent);
+}
+.where-to-watch-chevron {
+  display: grid;
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.where-to-watch[open] .where-to-watch-chevron {
+  transform: rotate(180deg);
+}
+.where-to-watch-content {
+  padding: 4px 14px 14px;
+  border-top: 1px solid var(--line);
+}
 .where-to-watch-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 14px 0 8px;
   font-size: 0.85rem;
   color: var(--muted);
+}
+.where-to-watch-group h4 svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
 }
 .where-to-watch-group ul,
 .provider-options {

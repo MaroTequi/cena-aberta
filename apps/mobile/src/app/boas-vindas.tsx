@@ -1,4 +1,4 @@
-import { AccessScreen } from "../access-screen";
+import { AccessScreen, accessTextShadow } from "../access-screen";
 import { origin, onlineAvailable } from "../data";
 import { Redirect, router } from "expo-router";
 import { Pressable, Text, View, Platform, Linking } from "react-native";
@@ -27,10 +27,13 @@ export default function Landing() {
   return (
     <AccessScreen>
       <View style={{ gap: 14, paddingTop: 16 }}>
-        <Label>FILMES · SÉRIES · ANIMES</Label>
+        <View style={{ alignSelf: "flex-start", backgroundColor: "#12151c", borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5 }}>
+          <Label>FILMES · SÉRIES · ANIMES</Label>
+        </View>
         <Text
           accessibilityRole="header"
           style={{
+            ...accessTextShadow,
             color: paper,
             fontSize: 40,
             lineHeight: 46,
@@ -38,9 +41,9 @@ export default function Landing() {
           }}
         >
           O que você vê.{"\n"}
-          <Text style={{ color: gold }}>O que vocês vão ver.</Text>
+          <Text style={[accessTextShadow, { color: gold }]}>O que vocês vão ver.</Text>
         </Text>
-        <Copy>
+        <Copy style={accessTextShadow}>
           Descubra filmes, séries e animes. Escolha uma obra e dê sua nota aos
           episódios que você viu.
         </Copy>

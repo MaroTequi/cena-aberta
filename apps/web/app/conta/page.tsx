@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { returnPath } from "../../lib/return-path";
@@ -175,7 +176,7 @@ export default function Conta() {
     <main className="wrap account-page">
       <section className="panel account-panel" aria-labelledby="account-title">
         <Link className="account-brand" href="/">
-          <span aria-hidden="true">◈</span> Cena Aberta
+          <Image src="/brand.png" width={169} height={34} alt="Cena Aberta" style={{ maxWidth: "100%", height: "auto", borderRadius: 5 }} />
         </Link>
         <h1 id="account-title">{title}</h1>
         <p className="account-description">{description}</p>

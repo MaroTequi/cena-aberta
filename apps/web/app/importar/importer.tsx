@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 type Row = {
@@ -272,7 +273,7 @@ export function LetterboxdImporter() {
           <i />
           <i />
           <span>→</span>
-          <b>CA</b>
+          <Image src="/brand-icon.png" width={40} height={40} alt="" />
         </div>
         <h1>Seu cinema vem com você.</h1>
         <p>Traga seus filmes do Letterboxd e continue sua história no Cena Aberta.</p>

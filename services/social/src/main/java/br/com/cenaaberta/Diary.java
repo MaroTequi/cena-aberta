@@ -42,7 +42,7 @@ public class Diary {
         if (page < 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         if (title != null) validateTitle(title);
         if (username == null) return viewings.page(actor, page, title);
-        var target = Rows.one(db,"select actor from profile where username=? and active=true", ProfileFields.username(username));
+        var target = Rows.one(db,"select actor from profile where username=? and active=true", ProfileFields.lookupUsername(username));
         String owner = (String)target.get("actor");
         if (!Boolean.TRUE.equals(visibilities.read(owner).get("diary")))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);

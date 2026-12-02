@@ -1,9 +1,11 @@
 "use client";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { api } from "../lib/client-api";
+import { toggleProvider, type Provider } from "../lib/streaming";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { avatarPresets } from "../lib/avatar-presets";
 
 export type Profile = { username: string; name: string; bio: string; avatar?: string };
-export type ProfileInput = { username: string; name: string; bio: string; avatar?: string };
+export type ProfileInput = { providers?: number[]; username: string; name: string; bio: string; avatar?: string };
 
 export function ProfileAvatar({ name, avatar }: { name: string; avatar?: string | null }) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
@@ -34,6 +36,24 @@ export function ProfileForm({
   const [avatar, setAvatar] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [providerError, setProviderError] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (profile) return;
+    let active = true;
+    api<Provider[]>("providers")
+      .then((items) => {
+        if (active) setProviders(items);
+      })
+      .catch(() => {
+        if (active) setProviderError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile, attempt]);
   const preview = avatar ?? profile?.avatar;
 
   async function selectImage(event: ChangeEvent<HTMLInputElement>) {
@@ -75,6 +95,7 @@ export function ProfileForm({
       name: String(form.get("name")),
       username: String(form.get("username")),
       bio: String(form.get("bio") ?? ""),
+      ...(!profile ? { providers: selected } : {}),
       ...(avatar !== undefined ? { avatar } : {}),
     });
   }
@@ -144,19 +165,53 @@ export function ProfileForm({
         Usuário
         <input
           name="username"
+          pattern="[A-Za-z0-9]{3,32}"
+          autoCapitalize="none"
+          spellCheck={false}
           required
           minLength={3}
           maxLength={32}
           defaultValue={profile?.username}
           aria-describedby="username-help"
         />
-        <small id="username-help">De 3 a 32 caracteres. Pode usar espaços, acentos e símbolos.</small>
+        <small id="username-help">Use de 3 a 32 letras sem acento ou números, sem espaços. O @ aparece automaticamente.</small>
       </label>
       {profile && (
         <label>
           Bio
           <textarea name="bio" maxLength={300} defaultValue={profile.bio} />
         </label>
+      )}
+      {!profile && (
+        <fieldset disabled={busy} className="profile-picker">
+          <legend>
+            Meus streamings <span className="muted">(opcional)</span>
+          </legend>
+          {providerError && (
+            <button
+              type="button"
+              onClick={() => {
+                setProviderError(false);
+                retry((n) => n + 1);
+              }}
+            >
+              Tentar carregar serviços novamente
+            </button>
+          )}
+          <div className="provider-options">
+            {providers.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="provider-chip"
+                aria-pressed={selected.includes(p.id)}
+                onClick={() => setSelected((ids) => toggleProvider(ids, p.id))}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
       )}
       <button className="primary" disabled={busy || loading}>
         Salvar perfil

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./style.css";
 import "./christmas.css";
 import "./user-features.css";
+import { PlayStoreNotice } from "./play-store-notice";
 import { ThemeSync } from "./theme-picker";
 import { FeedbackWidget } from "./feedback-widget";
 import { version } from "../package.json";
@@ -17,6 +18,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         />
       </head>
       <body>
+        <PlayStoreNotice />
         {children}
         <ThemeSync />
         <FeedbackWidget version={version} />

@@ -58,10 +58,11 @@ class ProfilesTest {
     }
 
     @Test void shouldCreateAndUpdateProfile() {
-        var created=service.profile("caio-12345678",new Profiles.Profile("  Caio ","Caio","Oi","preset:cinema"));
+        var created=service.profile("caio-12345678",new Profiles.Profile("Caio","Caio","Oi","preset:cinema",List.of(8,119,8)));
         assertEquals("caio",((Map<?,?>)created.get("profile")).get("username"));
         assertEquals("preset:cinema",((Map<?,?>)created.get("profile")).get("avatar"));
         var updated=service.profile("caio-12345678",new Profiles.Profile("caio2","Caio S",null,null));
+        assertEquals(List.of(8,119),db.queryForList("select provider from actor_provider where actor=? order by provider",Integer.class,"caio-12345678"));
         assertEquals("Caio S",((Map<?,?>)updated.get("profile")).get("name"));
         assertEquals("preset:cinema",((Map<?,?>)updated.get("profile")).get("avatar"));
         assertEquals("Nome de usuário já cadastrado.",fails(409,() -> service.profile("caio-12345678",new Profiles.Profile("ana","Caio",null,null))).getReason());

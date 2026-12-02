@@ -1,12 +1,11 @@
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View , AccessibilityInfo, Animated, Easing, ScrollView } from "react-native";
-import { catalog, type CatalogType, type Title } from "./data";
+import { catalog, libraryPage, type LibrarySection, type CatalogType, type Title } from "./data";
 import { useHoliday } from "./holiday";
 import { Poster } from "./poster";
 import { Copy, Action, paper } from "./ui";
 
-const perSlide = 9;
 const titleStyle = {
   color: paper,
   fontWeight: "700" as const,
@@ -73,7 +72,10 @@ type Props = {
   genre: number;
   streaming: boolean;
 };
-export function CatalogSwiper({ query, type, genre, streaming }: Props) {
+export function CatalogSwiper(props: Props | { section: LibrarySection; compact?: boolean }) {
+  const perSlide = "compact" in props && props.compact ? 3 : 9;
+  const section = "section" in props ? props.section : undefined;
+  const { query, type, genre, streaming } = "query" in props ? props : { query: "", type: "all" as const, genre: 0, streaming: false };
   const { colors } = useHoliday();
   const [reduceMotion, setReduceMotion] = useState(true);
   useEffect(() => {
@@ -94,18 +96,28 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
   }, []);
   const [width, setWidth] = useState(0),
     [slide, setSlide] = useState(0),
-    [titles, setTitles] = useState<Title[]>([]),
-    [requestPage, setRequestPage] = useState(1),
+    [furthestSlide, setFurthestSlide] = useState(0),
+    [titles, setTitles] = useState<Pick<Title, "id" | "name" | "year" | "poster">[]>([]),
+    [manualPage, setManualPage] = useState(1),
     [loadedPage, setLoadedPage] = useState(0),
     [more, setMore] = useState(true),
     [emptyBatch, setEmptyBatch] = useState(false),
     [noProviders, setNoProviders] = useState(false),
     [error, setError] = useState(""),
     [attempt, retry] = useState(0);
+  const count = Math.ceil(titles.length / perSlide);
+  const last = Math.max(0, count - 1);
+  // Queue one API page per new slide and keep a neighbor ready at the loaded edge.
+  const needsNeighbor = count > 0 && furthestSlide >= last && !emptyBatch;
+  const targetPage = Math.max(manualPage, furthestSlide + 1, needsNeighbor ? loadedPage + 1 : loadedPage);
+  const requestPage = more ? Math.min(loadedPage + 1, targetPage) : loadedPage;
   const list = useRef<FlatList<number>>(null);
   useEffect(() => {
     let current = true;
-    catalog(query, type, requestPage, genre, streaming).then(
+    const batch = section
+      ? libraryPage(section, requestPage).then(result => ({ items: result.items, hasMore: requestPage < result.pages, noProviders: false }))
+      : catalog(query, type, requestPage, genre, streaming);
+    batch.then(
       (result) => {
         if (!current) return;
         setTitles((previous) => {
@@ -131,9 +143,7 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
     return () => {
       current = false;
     };
-  }, [query, type, genre, streaming, requestPage, attempt]);
-  const count = Math.ceil(titles.length / perSlide);
-  const last = Math.max(0, count - 1);
+  }, [section, query, type, genre, streaming, requestPage, attempt]);
   const latestSlide = useRef(0);
   useEffect(() => {
     if (width)
@@ -142,10 +152,8 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
         animated: false,
       });
   }, [width]);
-  function nextBatch() {
-    if (more && !error && loadedPage === requestPage)
-      setRequestPage(requestPage + 1);
-  }
+  const dotCount = more ? 3 : Math.min(3, count);
+  const activeDot = slide === 0 ? 0 : !more && slide === last ? dotCount - 1 : 1;
   return (
     <View
       style={{ gap: 10 }}
@@ -171,13 +179,11 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
               0,
               Math.min(last, Math.round(e.nativeEvent.contentOffset.x / width)),
             );
+            if (latestSlide.current === index) return;
             latestSlide.current = index;
+            setFurthestSlide(previous => Math.max(previous, index));
             setSlide(index);
           }}
-          onEndReached={() => {
-            if (!emptyBatch) nextBatch();
-          }}
-          onEndReachedThreshold={0.4}
           scrollEventThrottle={32}
           renderItem={({ item: index }) => (
             <View
@@ -223,12 +229,12 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
           )}
         />
       )}
-      {count > 1 && (
+      {count > 0 && dotCount > 1 && (
         <View
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel="Página do catálogo"
-          accessibilityValue={{ min: 1, max: count, now: slide + 1 }}
+          accessibilityValue={{ text: more ? `Página ${slide + 1}` : `Página ${slide + 1} de ${count}` }}
           accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
           onAccessibilityAction={(e) =>
             list.current?.scrollToOffset({
@@ -252,18 +258,16 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
             minHeight: 28,
           }}
         >
-          {Array.from({ length: Math.min(count, 5) }, (_, i) => {
-            const page =
-              Math.min(Math.max(slide - 2, 0), Math.max(count - 5, 0)) + i;
+          {Array.from({ length: dotCount }, (_, i) => {
             return (
               <View
-                key={page}
+                key={i}
                 style={{
-                  width: page === slide ? 20 : 7,
+                  width: i === activeDot ? 20 : 7,
                   height: 7,
                   borderRadius: 4,
                   backgroundColor:
-                    page === slide ? colors.accent : colors.border,
+                    i === activeDot ? colors.accent : colors.border,
                 }}
               />
             );
@@ -314,7 +318,7 @@ export function CatalogSwiper({ query, type, genre, streaming }: Props) {
         loadedPage === requestPage && (
           <Action
             title="Buscar mais obras"
-            onPress={() => setRequestPage(requestPage + 1)}
+            onPress={() => setManualPage(requestPage + 1)}
           />
         )}
     </View>
