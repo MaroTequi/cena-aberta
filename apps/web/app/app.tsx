@@ -268,11 +268,11 @@ export function App({
   useEffect(() => {
     if (!data?.profile || !pageTitle) return;
     let current = true;
-    api<{ items: { title: string; tier: number }[]; automatic: RankedSeries[] }>("me/ranking")
+    api<{ items: { title: string; tier: number }[]; automatic?: RankedSeries[] }>("me/ranking")
       .then((result) => {
         if (current) {
           setRankItems(result.items);
-          setRankedSeries(result.automatic);
+          setRankedSeries(result.automatic ?? []);
         }
       })
       .catch((error) => {
@@ -979,6 +979,14 @@ export function App({
                     : workKind(title).toLocaleUpperCase("pt-BR") + " · " + (title.year || "ANO INDISPONÍVEL")}
                 </p>
                 <h2>{title.name}</h2>
+                {(seriesPart || title.format === "movie" || title.format === "tv") && (
+                  <WhereToWatch
+                    key={"watch-" + (seriesPart?.seriesId ?? title.id)}
+                    titleId={seriesPart?.seriesId ?? title.id}
+                    signedIn={!!data?.profile}
+                    seriesAvailability={!!seriesPart}
+                  />
+                )}
                 <p>{title.summary || "Sinopse indisponível."}</p>
                 <FilmFacts title={title} />
                 {(title.format === "movie" || title.format === "tv") && (
@@ -1134,9 +1142,6 @@ export function App({
             {title.format === "tv" && <SeriesSeasons key={"seasons-" + title.id} title={title.id} />}
             {chronology}
             {!!title.details?.people?.length && <WorkPeople people={title.details.people} titleId={title.id} />}
-            {(title.format === "movie" || title.format === "tv") && (
-              <WhereToWatch key={"watch-" + title.id} titleId={title.id} signedIn={!!data?.profile} />
-            )}
             {data?.profile && <TitleFriends key={"friends-" + title.id} titleId={title.id} watched={entry.watched} />}
             {community && (
               <section className="community" aria-labelledby="community-heading">
@@ -1155,7 +1160,7 @@ export function App({
                 <h4>Resenhas</h4>
                 {!community.reviews.length && <p className="muted">Nenhuma resenha publicada.</p>}
                 {community.reviews.map((review) => (
-                  <article className="record" key={review.username}>
+                  <article className="work-review-card" key={review.username}>
                     <div className="row review-author">
                       <button
                         className="review-author-link"

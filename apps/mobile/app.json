@@ -3,14 +3,31 @@
     "name": "Cena Aberta",
     "slug": "cena-aberta",
     "scheme": "cenaaberta",
-    "version": "0.1.2",
+    "version": "0.1.17",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "br.com.cenaaberta.mobile",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
     "android": {
       "package": "br.com.cenaaberta.mobile",
-      "versionCode": 3,
+      "versionCode": 18,
       "allowBackup": false,
-      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"]
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/launcher-foreground.png",
+        "monochromeImage": "./assets/launcher-foreground.png",
+        "backgroundColor": "#002d31"
+      }
     },
     "plugins": [
       "expo-router"
@@ -18,6 +35,17 @@
     "web": {
       "output": "static",
       "lang": "pt-BR"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "531f842c-eea4-41aa-a1e4-6c8ec7532e4f"
+      }
+    },
+    "owner": "expomaro"
   }
 }

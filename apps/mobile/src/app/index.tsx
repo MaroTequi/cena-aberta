@@ -18,17 +18,50 @@ const steps = [
   {
     topic: "EXPLORAR",
     title: "Descubra sua próxima história.",
-    body: "Encontre filmes, séries e animes no catálogo. Abra uma obra para conhecer sua história.",
+    body: "Procure pelo título ou filtre por gênero. Selecione Meus Streamings para descobrir filmes, séries e animes nos serviços que você assina.",
   },
   {
     topic: "EPISÓDIOS",
     title: "Uma temporada de cada vez.",
-    body: "Na página da série, escolha a temporada e abra o episódio que você assistiu.",
+    body: "Abra uma série, escolha a temporada e marque os episódios que já viu. Quando voltar, confira onde parou.",
   },
   {
     topic: "AVALIAÇÕES",
     title: "Que nota você daria?",
-    body: "Avalie cada episódio de meia a cinco estrelas. Sua nota fica na mesma conta que você usa no site.",
+    body: "Dê de meia a cinco estrelas a um filme ou episódio. Escreva uma resenha e marque os spoilers antes de compartilhar.",
+  },
+  {
+    topic: "BIBLIOTECA",
+    title: "Guarde para a próxima sessão.",
+    body: "Encontrou algo interessante? Marque Vou ver para guardar. Depois de assistir, registre a sessão no diário. Vale até para aquele filme que você sempre revê.",
+    previewTitle: "Meu diário",
+    rows: [
+      ["＋", "Vou ver"],
+      ["✓", "Já vi"],
+      ["↻", "Vi novamente"],
+    ],
+  },
+  {
+    topic: "COMUNIDADE",
+    title: "A conversa continua nos créditos.",
+    body: "Leia as últimas resenhas, visite o perfil de quem escreveu e adicione amigos. No mural, acompanhe o que sua turma anda assistindo.",
+    previewTitle: "Na comunidade",
+    rows: [
+      ["", "Resenhas"],
+      ["◎", "Meus amigos"],
+      ["▤", "Mural"],
+    ],
+  },
+  {
+    topic: "SÉLETE",
+    title: "O que vamos ver juntos?",
+    body: "Crie uma sala e convide sua turma. Cada pessoa desliza para passar ou curtir. Quando todos curtem a mesma obra, ela aparece em Veremos!",
+    previewTitle: "Na sala do Sélete",
+    rows: [
+      ["←", "Passar"],
+      ["♥", "Quero ver"],
+      ["✓", "Veremos!"],
+    ],
   },
 ];
 
@@ -56,6 +89,21 @@ function Preview({ step }: { step: number }) {
                 )}
               </View>
               <View style={s.perforation} />
+            </View>
+          ))}
+        </View>
+      ) : steps[step].rows ? (
+        <View style={[s.panel, enabled && { backgroundColor: colors.header }]}>
+          <Text style={s.panelTitle}>{steps[step].previewTitle}</Text>
+          {steps[step].rows?.map(([icon, label]) => (
+            <View key={label} style={s.row}>
+              {label === "Resenhas" ? (
+                <Image accessible={false} source={require("../../assets/profile-menu/review.png")}
+                  style={{ width: 18, height: 18, tintColor: gold }} />
+              ) : (
+                <Text style={s.number}>{icon}</Text>
+              )}
+              <Text style={s.item}>{label}</Text>
             </View>
           ))}
         </View>
@@ -128,18 +176,12 @@ export default function Onboarding() {
   if (real) return <Redirect href="/explorar" />;
   if (seen === null) return null;
   if (seen) return <Redirect href="/boas-vindas" />;
-  const current = steps[step];
   return (
     <SafeAreaView style={[s.screen, { backgroundColor: colors.bg }]}>
       <Lights />
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.brand}>
-          <Image
-            accessible={false}
-            source={require("../../assets/icon.png")}
-            style={s.logo}
-          />
-          <Text style={s.wordmark}>Cena Aberta</Text>
+          <Image accessibilityLabel="Cena Aberta" source={require("../../assets/brand.png")} style={s.logo} />
         </View>
         <View style={s.story}>
           <View
@@ -169,22 +211,25 @@ export default function Onboarding() {
                 }
               >
                 {steps.map((slide, i) => (
-                  <View key={slide.topic} style={{ width }}>
+                  <View
+                    key={slide.topic}
+                    style={{ width, gap: 12 }}
+                    accessibilityElementsHidden={i !== step}
+                    importantForAccessibility={
+                      i === step ? "auto" : "no-hide-descendants"
+                    }
+                  >
                     <Preview step={i} />
+                    <Text style={s.micro}>{slide.topic}</Text>
+                    <Text accessibilityRole="header" style={s.title}>
+                      {slide.title}
+                    </Text>
+                    <Text style={s.body}>{slide.body}</Text>
                   </View>
                 ))}
               </ScrollView>
             )}
           </View>
-          <Text style={s.micro}>{current.topic}</Text>
-          <Text
-            accessibilityRole="header"
-            accessibilityLiveRegion="polite"
-            style={s.title}
-          >
-            {current.title}
-          </Text>
-          <Text style={s.body}>{current.body}</Text>
         </View>
         <View style={s.footer}>
           <View
@@ -237,7 +282,7 @@ const s = StyleSheet.create({
     gap: 24,
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 8 },
-  logo: { width: 34, height: 34 },
+  logo: { width: 169, height: 34, borderRadius: 5 },
   wordmark: { fontSize: 18, fontWeight: "800", color: paper },
   link: { paddingHorizontal: 8, minHeight: 48, justifyContent: "center" },
   linkText: { fontSize: 16, color: paper },

@@ -1,16 +1,25 @@
+import { FriendsScreen } from "../friends-screen";
 import { HolidayOption } from "../holiday";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { AccountPage } from "../account-page";
-import { origin } from "../data";
-import { Copy, Screen } from "../ui";
+import { feedbackAccess, origin } from "../data";
+import { Copy, Pending, Screen, useLoad } from "../ui";
 const pages = new Map([
   ["Coleções", "/colecoes"],
   ["Estatísticas", "/estatisticas"],
   ["Configurações", "/conta/configuracoes"],
+  ["Enviar feedback", "/creditos"],
+  ["Painel ADM de feedback", "/admin/feedback"],
 ]);
 export default function Page() {
-  const { page } = useLocalSearchParams<{ page: string }>(),
-    path = pages.get(page);
+  const { page } = useLocalSearchParams<{ page: string }>();
+  const focused = useIsFocused();
+  const path = pages.get(page);
+  const feedbackOnly = page === "Enviar feedback";
+  const adminOnly = page === "Painel ADM de feedback";
+  const needsAccess = feedbackOnly || adminOnly;
+  const access = useLoad(feedbackAccess, needsAccess && focused);
+  if (page === "Amigos") return <FriendsScreen />;
   if (!path || !origin)
     return (
       <Screen>
@@ -21,7 +30,13 @@ export default function Page() {
     <>
       <Stack.Screen options={{ headerTitle: page }} />
       {page === "Configurações" && <HolidayOption />}
-      <AccountPage key={path} uri={origin + path} title={page} />
+      {needsAccess && !access.data ? (
+        <Screen><Pending {...access} /></Screen>
+      ) : adminOnly && access.data?.admin !== true ? (
+        <Screen><Copy>Esta página é exclusiva de administradores.</Copy></Screen>
+      ) : (
+        <AccountPage key={path} uri={origin + path} title={page} feedbackOnly={feedbackOnly} />
+      )}
     </>
   );
 }

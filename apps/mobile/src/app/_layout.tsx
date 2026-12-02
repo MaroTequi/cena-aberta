@@ -1,12 +1,12 @@
 import { HolidayProvider, Lights, useHoliday } from "../holiday";
 import { ProfileContext, useProfileState } from "../profile";
 import { Footer } from "../footer";
-import { View } from "react-native";
-import { Stack } from "expo-router";
+import { AppState, Image, View } from "react-native";
+import { router, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { onlineAvailable, session } from "../data";
+import { heartbeat, onlineAvailable, session } from "../data";
 import { useEffect, useState } from "react";
-import { Account, paper } from "../ui";
+import { Account, LoadingScreen, paper } from "../ui";
 export default function Layout() {
   return (
     <HolidayProvider>
@@ -32,15 +32,33 @@ function Navigation() {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (!real) return;
+    function ping() {
+      if (AppState.currentState === "active") void heartbeat().catch(() => {});
+    }
+    ping();
+    const timer = setInterval(ping, 30_000);
+    const subscription = AppState.addEventListener("change", ping);
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [real]);
   const profile = useProfileState(real);
-  if (loading) return null;
+  const path = usePathname();
+  const creatingProfile = real && !!profile.data && !profile.data.username;
+  useEffect(() => {
+    if (creatingProfile && path !== "/meu-perfil") router.replace("/meu-perfil");
+  }, [creatingProfile, path]);
+  if (loading) return <LoadingScreen full title="Cena Aberta" />;
   return (
     <Account.Provider value={{ real, setReal }}>
       <ProfileContext.Provider value={profile}>
         <StatusBar style="light" />
         <Stack
           screenOptions={{
-            headerTitle: "Cena Aberta",
+            headerTitle: () => <Image accessibilityLabel="Cena Aberta" source={require("../../assets/brand.png")} style={{ width: 149, height: 30, borderRadius: 5 }} />,
             headerStyle: { backgroundColor: colors.header },
             headerBackground: enabled
               ? () => (
@@ -64,6 +82,7 @@ function Navigation() {
             <Stack.Screen name="boas-vindas" />
             <Stack.Screen name="login" />
             <Stack.Screen name="cadastro" />
+            <Stack.Screen name="recuperar-senha" />
           </Stack.Protected>
           <Stack.Protected guard={real}>
             <Stack.Screen name="explorar" />
@@ -80,7 +99,7 @@ function Navigation() {
             <Stack.Screen name="episodio" />
           </Stack.Protected>
         </Stack>
-        {real && <Footer />}
+        {real && !creatingProfile && <Footer />}
       </ProfileContext.Provider>
     </Account.Provider>
   );

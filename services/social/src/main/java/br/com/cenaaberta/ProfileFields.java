@@ -16,6 +16,13 @@ final class ProfileFields {
     private ProfileFields() {}
 
     static String username(String value) {
+        if(value==null || !value.matches("[A-Za-z0-9]{3,32}"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Use de 3 a 32 letras sem acento ou números, sem espaços.");
+        return value.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    // Perfis anteriores à regra de @ ainda podem ser encontrados pelo nome salvo.
+    static String lookupUsername(String value) {
         if(value==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Informe um usuário.");
         String normalized=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFKC).strip().toLowerCase(java.util.Locale.ROOT).replaceAll(" +"," ");
         if(normalized.length()<3||normalized.length()>32||normalized.codePoints().anyMatch(c -> Character.isISOControl(c)||Character.getType(c)==Character.FORMAT))

@@ -1,5 +1,26 @@
 {
   "build": {
+    "ios-testflight": {
+      "distribution": "store",
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://cena-aberta-alpha.tail79e9bd.ts.net"
+      },
+      "ios": {
+        "buildConfiguration": "Release"
+      }
+    },
+    "ios-adhoc": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://cena-aberta-alpha.tail79e9bd.ts.net"
+      },
+      "ios": {
+        "simulator": false,
+        "buildConfiguration": "Release"
+      }
+    },
     "preview": {
       "distribution": "internal",
       "android": {

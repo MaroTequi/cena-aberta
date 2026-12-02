@@ -52,6 +52,7 @@ public class Titles {
             var kind = FIXTURES.stream().filter(t -> type.equals("all") || type.equals(t.format()) || type.equals("anime") && t.anime()).toList();
             String folded = SearchTerms.fold(term);
             var found = kind.stream().filter(t -> SearchTerms.fold(t.name()).contains(folded) || SearchTerms.fold(t.original()).contains(folded)).toList();
+            if (term.isEmpty()) found = found.stream().sorted(Comparator.comparing(Catalog.Title::year).reversed().thenComparing(Catalog.Title::id)).toList();
             boolean approximate = false;
             if (found.isEmpty() && !folded.isEmpty()) {
                 found = closest(kind, term);
@@ -60,7 +61,7 @@ public class Titles {
             return Map.of("items",page == 1 ? found : List.of(),"hasMore",false,"demo",true,"approximate",approximate);
         }
         if (term.isEmpty()) {
-            var listed = remote(type, "", page);
+            var listed = browse(type, page);
             return Map.of("items",listed.titles(),"hasMore",listed.more(),"demo",false,"approximate",false);
         }
         var found = remote(type, term, page);
@@ -86,13 +87,84 @@ public class Titles {
     /** Página de obras do TMDB: busca pelo termo ou, sem termo, as mais populares. */
     private record Found(List<Catalog.Title> titles, boolean more) {}
 
+    private record Ranked(Catalog.Title title, String date, double popularity) {}
+    private static final Comparator<Ranked> RELEASE_ORDER = Comparator.comparing(Ranked::date).reversed()
+        .thenComparing(Comparator.comparingDouble(Ranked::popularity).reversed())
+        .thenComparing(row -> row.title().id());
+
+    private static final class SourcePage {
+        int next = 1;
+        boolean more = true;
+        String oldest;
+    }
+
+    private static final class BrowseIndex {
+        final long expires = System.currentTimeMillis() + java.time.Duration.ofMinutes(10).toMillis();
+        final Map<String, SourcePage> sources = new LinkedHashMap<>();
+        final NavigableSet<Ranked> rows = new TreeSet<>(RELEASE_ORDER);
+        final Set<String> ids = new HashSet<>();
+
+        BrowseIndex(String type) {
+            for (String format : type.equals("all") || type.equals("anime") ? List.of("movie", "tv") : List.of(type))
+                sources.put(format, new SourcePage());
+        }
+    }
+
+    private final Map<String, BrowseIndex> browseIndexes = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private Found browse(String type, int page) {
+        var index = browseIndexes.compute(type, (key, old) ->
+            old == null || old.expires < System.currentTimeMillis() ? new BrowseIndex(key) : old);
+        synchronized (index) {
+            int size = 20 * index.sources.size();
+            int end = page * size;
+            List<Ranked> window;
+            while (true) {
+                window = index.rows.stream().skip(end - size).limit(size + 1).toList();
+                String cutoff = window.size() > size ? window.get(size - 1).date() : null;
+                boolean fetched = false;
+                for (var entry : index.sources.entrySet()) {
+                    var source = entry.getValue();
+                    // Include the entire cutoff day before resolving popularity ties.
+                    if (source.more && (cutoff == null || source.oldest == null || source.oldest.compareTo(cutoff) >= 0)) {
+                        fetchBrowsePage(index, type, entry.getKey(), source);
+                        fetched = true;
+                    }
+                }
+                if (!fetched) break;
+            }
+            return new Found(window.stream().limit(size).map(Ranked::title).toList(), page < 500 && window.size() > size);
+        }
+    }
+
+    private void fetchBrowsePage(BrowseIndex index, String type, String format, SourcePage source) {
+        boolean movie = format.equals("movie");
+        String sort = movie ? "primary_release_date" : "first_air_date";
+        String path = "/discover/" + format + "?sort_by=" + sort + ".desc&include_adult=false&page=" + source.next;
+        if (type.equals("anime")) path += "&with_genres=16&with_original_language=ja";
+        var result = tmdb.remote(path);
+        String oldest = source.oldest;
+        for (var item : result.path("results")) {
+            String date = item.path(movie ? "release_date" : "first_air_date").asText("");
+            oldest = date;
+            var title = TmdbMapper.title(format, item);
+            if ((!type.equals("anime") || title.anime()) && !index.ids.contains(title.id())) {
+                summaries.store(title, item);
+                index.rows.add(new Ranked(title, date, item.path("popularity").asDouble()));
+                index.ids.add(title.id());
+            }
+        }
+        source.oldest = oldest;
+        source.more = source.next < Math.min(500, result.path("total_pages").asInt());
+        source.next++;
+    }
+
     private Found remote(String type, String term, int page) {
         List<Catalog.Title> found = new ArrayList<>();
         boolean more = false;
         for (String format : type.equals("movie") || type.equals("tv") ? List.of(type) : List.of("movie","tv")) {
             String params = "&page=" + page + "&include_adult=false";
-            String path = term.isBlank() ? "/discover/" + format + "?sort_by=popularity.desc" + (type.equals("anime") ? "&with_genres=16&with_original_language=ja" : "") :
-                "/search/" + format + "?query=" + URLEncoder.encode(term,StandardCharsets.UTF_8);
+            String path = "/search/" + format + "?query=" + URLEncoder.encode(term,StandardCharsets.UTF_8);
             JsonNode result = tmdb.remote(path + params);
             more |= page < Math.min(result.path("total_pages").asInt(), 500);
             for (JsonNode item : result.path("results")) {

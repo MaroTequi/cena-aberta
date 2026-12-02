@@ -23,6 +23,10 @@ public class Notifications {
                     from friendship f join profile p on p.actor=f.requester
                     where f.recipient=? and f.status='pending' and p.active=true
                     union all
+                    select n.kind,p.username,p.name,p.name,n.request_id,n.created
+                    from friend_response_notice n join profile p on p.actor=n.responder
+                    where n.recipient=? and p.active=true
+                    union all
                     select 'room',r.id,r.name,p.name,cast(null as varchar(36)),i.created
                     from movie_room_invitation i join movie_room r on r.id=i.room
                     join profile p on p.actor=i.sender
@@ -36,10 +40,17 @@ public class Notifications {
                     from recommendation rc join profile p on p.actor=rc.sender
                     where rc.recipient=? and rc.seen=false and p.active=true
                 ) notices order by created desc,kind,target,id limit 20
-                """,actor,actor,actor,actor);
+                """,actor,actor,actor,actor,actor);
         long total=items.isEmpty()?0:((Number)items.getFirst().get("total")).longValue();
         items.forEach(row->row.remove("total"));
         return Map.of("items",items,"total",total);
+    }
+
+    @PutMapping("/notifications/friends/{id}/read")
+    Map<String,Boolean> readFriendResponse(@RequestHeader("X-Actor") String actor,@PathVariable String id){
+        actors.requireActive(actor);
+        db.update("delete from friend_response_notice where request_id=? and recipient=?",id,actor);
+        return Map.of("read",true);
     }
 
     @PutMapping("/notifications/rooms/{id}/read")

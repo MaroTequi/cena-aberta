@@ -1,19 +1,13 @@
+import { AccessScreen, accessTextShadow } from "../access-screen";
 import { origin, onlineAvailable } from "../data";
 import { Redirect, router } from "expo-router";
 import { Pressable, Text, View, Platform, Linking } from "react-native";
 
-import {
-  Action,
-  Copy,
-  Label,
-  Screen,
-  gold,
-  ink,
-  paper,
-  useAccount,
-} from "../ui";
+import { useHoliday } from "../holiday";
+import { Copy, Label, gold, ink, paper, useAccount } from "../ui";
 
 export default function Landing() {
+  const { colors } = useHoliday();
   const { real } = useAccount();
   if (real) return <Redirect href="/explorar" />;
 
@@ -31,12 +25,15 @@ export default function Landing() {
     router.push(create ? "/cadastro" : "/login");
   }
   return (
-    <Screen>
+    <AccessScreen>
       <View style={{ gap: 14, paddingTop: 16 }}>
-        <Label>FILMES · SÉRIES · ANIMES</Label>
+        <View style={{ alignSelf: "flex-start", backgroundColor: "#12151c", borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5 }}>
+          <Label>FILMES · SÉRIES · ANIMES</Label>
+        </View>
         <Text
           accessibilityRole="header"
           style={{
+            ...accessTextShadow,
             color: paper,
             fontSize: 40,
             lineHeight: 46,
@@ -44,9 +41,9 @@ export default function Landing() {
           }}
         >
           O que você vê.{"\n"}
-          <Text style={{ color: gold }}>O que vocês vão ver.</Text>
+          <Text style={[accessTextShadow, { color: gold }]}>O que vocês vão ver.</Text>
         </Text>
-        <Copy>
+        <Copy style={accessTextShadow}>
           Descubra filmes, séries e animes. Escolha uma obra e dê sua nota aos
           episódios que você viu.
         </Copy>
@@ -66,7 +63,26 @@ export default function Landing() {
           Entrar
         </Text>
       </Pressable>
-      <Action title="Criar conta" onPress={() => openAccount(true)} />
-    </Screen>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Criar conta"
+        onPress={() => openAccount(true)}
+        style={({ pressed }) => ({
+          minHeight: 54,
+          paddingHorizontal: 20,
+          paddingVertical: 14,
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: colors.accent,
+          backgroundColor: pressed ? colors.pressed : colors.header,
+        })}
+      >
+        <Text style={{ color: colors.accent, fontSize: 17, fontWeight: "700" }}>
+          Criar conta
+        </Text>
+      </Pressable>
+    </AccessScreen>
   );
 }

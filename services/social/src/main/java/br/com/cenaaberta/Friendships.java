@@ -38,7 +38,7 @@ final class Friendships {
      * @return linha do perfil (actor,username,name,avatar); 404 se não existe, 400 se é o próprio, 403 se não é amigo
      */
     static Map<String,Object> requireFriend(JdbcTemplate db,String actor,String username) {
-        var friend=Rows.one(db,"select actor,username,name,avatar from profile where username=? and active=true",ProfileFields.username(username));
+        var friend=Rows.one(db,"select actor,username,name,avatar from profile where username=? and active=true",ProfileFields.lookupUsername(username));
         if(actor.equals(friend.get("actor"))) fail(HttpStatus.BAD_REQUEST,"Escolha outra pessoa.");
         if(!accepted(db,actor,(String)friend.get("actor"))) fail(HttpStatus.FORBIDDEN,"Disponível apenas para amigos.");
         return friend;

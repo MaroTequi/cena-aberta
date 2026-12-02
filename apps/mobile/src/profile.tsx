@@ -2,7 +2,7 @@ import { createContext, useContext, useState } from "react";
 import { Image, Text, View } from "react-native";
 
 import { myProfile, type ProfileDetails } from "./data";
-import { useLoad, gold } from "./ui";
+import { Copy, Heading, useLoad, gold } from "./ui";
 const anonymous = async (): Promise<ProfileDetails | null> => null;
 export function useProfileState(signedIn: boolean) {
   return useLoad<ProfileDetails | null>(signedIn ? myProfile : anonymous);
@@ -29,11 +29,23 @@ const presets: Record<string, number> = {
   samurai: require("../assets/avatars/samurai.png"),
   series: require("../assets/avatars/series.png"),
 };
+export function ProfileHeader({profile}: {profile?: ProfileDetails | null}) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <Avatar size={64} profile={profile} />
+      <View style={{ flex: 1 }}>
+        <Heading>{profile?.name || "Perfil"}</Heading>
+        {!!profile?.username && <Copy>@{profile.username}</Copy>}
+      </View>
+    </View>
+  );
+}
+
 export function Avatar({
   profile,
   size,
 }: {
-  profile?: ProfileDetails | null;
+  profile?: Pick<ProfileDetails, "name" | "avatar"> | null;
   size: number;
 }) {
   const [failed, setFailed] = useState<string | null>(null);

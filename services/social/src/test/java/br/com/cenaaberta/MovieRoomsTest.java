@@ -16,9 +16,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MovieRoomsTest {
     JdbcTemplate db;MovieRooms rooms;HttpServer server;
+    volatile com.fasterxml.jackson.databind.JsonNode lastSuggestions;
     @BeforeEach void setup() throws Exception {
         var source=new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","sa","");
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__social.sql"),new ClassPathResource("db/migration/V3__profile_cpf_avatar.sql"),new ClassPathResource("db/migration/V10__movie_rooms.sql"),new ClassPathResource("db/migration/V11__room_suggestions.sql"),new ClassPathResource("db/migration/V14__room_genre.sql"),new ClassPathResource("db/migration/V17__room_reconsideration.sql"),new ClassPathResource("db/migration/V18__room_multiple_genres.sql"),new ClassPathResource("db/migration/V15__friendships.sql"),new ClassPathResource("db/migration/V19__room_invitations.sql"),new ClassPathResource("db/migration/V23__room_end_notices.sql"),new ClassPathResource("db/migration/V26__room_media_type.sql"),new ClassPathResource("db/migration/V33__streaming_services.sql")).execute(source);
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__social.sql"),new ClassPathResource("db/migration/V3__profile_cpf_avatar.sql"),new ClassPathResource("db/migration/V10__movie_rooms.sql"),new ClassPathResource("db/migration/V11__room_suggestions.sql"),new ClassPathResource("db/migration/V14__room_genre.sql"),new ClassPathResource("db/migration/V17__room_reconsideration.sql"),new ClassPathResource("db/migration/V18__room_multiple_genres.sql"),new ClassPathResource("db/migration/V15__friendships.sql"),new ClassPathResource("db/migration/V19__room_invitations.sql"),new ClassPathResource("db/migration/V23__room_end_notices.sql"),new ClassPathResource("db/migration/V26__room_media_type.sql"),new ClassPathResource("db/migration/V33__streaming_services.sql"),new ClassPathResource("db/migration/V37__room_filter_proposals.sql")).execute(source);
         db=new JdbcTemplate(source);
         for(String actor:List.of("a","b","c"))db.update("insert into profile(actor,username,name) values(?,?,?)",actor,actor,actor);
         server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
@@ -29,6 +30,7 @@ class MovieRoomsTest {
         });
         server.createContext("/suggestions",exchange->{
             var request=new ObjectMapper().readTree(exchange.getRequestBody());
+            lastSuggestions=request;
             int page=request.path("page").asInt();
             String json="{\"items\":[{\"id\":\"tmdb-movie-"+page+"\",\"format\":\"movie\",\"name\":\"Suggestion\"}],\"nextPage\":"+(page+2)+"}";
             byte[] bytes=json.getBytes(StandardCharsets.UTF_8);exchange.sendResponseHeaders(200,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
@@ -37,6 +39,30 @@ class MovieRoomsTest {
     }
     @AfterEach void close(){server.stop(0);}
     void watch(String actor,String title){db.update("insert into library(actor,title,interest) values(?,?,true)",actor,title);}
+    @Test void filtersRequireConsentAndOnlyChangeFutureSuggestions(){
+        watch("a","demo-film");
+        String room=rooms.create("a",new MovieRooms.Create("Cinema")).get("id");
+        rooms.join("b",room);rooms.join("c",room);rooms.start("a",room);
+        rooms.vote("a",room,"demo-film",new MovieRooms.Vote(true));
+        var requested=new MovieRooms.Settings(null,List.of(18),"movie",false);
+        String proposal=rooms.proposeFilters("b",room,requested).get("id");
+        assertThrows(ResponseStatusException.class,()->rooms.more("a",room));
+        assertEquals("pending",rooms.decideFilters("a",room,proposal,new MovieRooms.FilterDecision(true)).get("status"));
+        assertEquals("pending",rooms.decideFilters("a",room,proposal,new MovieRooms.FilterDecision(true)).get("status"));
+        assertEquals("declined",rooms.decideFilters("c",room,proposal,new MovieRooms.FilterDecision(false)).get("status"));
+        assertEquals(List.of(),rooms.state("a",room).get("genres"));
+        String next=rooms.proposeFilters("c",room,requested).get("id");
+        assertThrows(ResponseStatusException.class,()->rooms.decideFilters("b",room,proposal,new MovieRooms.FilterDecision(true)));
+        rooms.decideFilters("a",room,next,new MovieRooms.FilterDecision(true));
+        assertEquals("approved",rooms.decideFilters("b",room,next,new MovieRooms.FilterDecision(true)).get("status"));
+        assertEquals(List.of(18),rooms.state("a",room).get("genres"));
+        rooms.more("a",room);
+        assertEquals("[18]",lastSuggestions.path("genres").toString());
+        assertEquals("movie",lastSuggestions.path("type").asText());
+        assertEquals(1,lastSuggestions.path("page").asInt());
+        assertEquals(2,((List<?>)rooms.state("a",room).get("titles")).size());
+        assertEquals(1,((List<?>)rooms.state("a",room).get("votes")).size());
+    }
     @Test void majorityPromptsOnlyDissentersOnceAndRequiresAllInitialVotes(){
         watch("a","demo-film");String id=rooms.create("a",new MovieRooms.Create("Maioria")).get("id");rooms.join("b",id);rooms.join("c",id);rooms.start("a",id);
         rooms.vote("a",id,"demo-film",new MovieRooms.Vote(true));rooms.vote("c",id,"demo-film",new MovieRooms.Vote(false));
@@ -143,15 +169,33 @@ class MovieRoomsTest {
         assertThrows(ResponseStatusException.class,()->rooms.vote("a",id,"demo-film",new MovieRooms.Vote(false)));
         assertEquals(2,db.queryForObject("select count(*) from library where title='demo-film' and interest=true",Integer.class));
     }
-    @Test void emptyDeckKeepsLobbyAndExpiredRoomsAreInaccessible(){
+    @Test void exhaustedDeckRetainsVotesAndDoesNotRequestAnotherPage(){
+        watch("a","demo-film");
+        String id=rooms.create("a",new MovieRooms.Create("Cinema")).get("id");
+        rooms.join("b",id);rooms.start("a",id);
+        rooms.vote("a",id,"demo-film",new MovieRooms.Vote(true));
+        server.removeContext("/suggestions");
+        server.createContext("/suggestions",exchange->{
+            byte[] data="{\"items\":[],\"exhausted\":true,\"nextPage\":3}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200,data.length);exchange.getResponseBody().write(data);exchange.close();
+        });
+        rooms.more("a",id);
+        assertEquals(true,rooms.state("b",id).get("suggestionsExhausted"));
+        server.removeContext("/suggestions");
+        rooms.more("a",id);
+        assertEquals(1,((List<?>)rooms.state("a",id).get("votes")).size());
+    }
+    @Test void finishedGuestContinuesWhileHostStillVotesAndExpiredRoomsAreInaccessible(){
         String id=rooms.create("a",new MovieRooms.Create("Cinema")).get("id");rooms.join("b",id);
         rooms.start("a",id);
         assertEquals("voting",rooms.state("a",id).get("status"));
         assertThrows(ResponseStatusException.class,()->rooms.more("a",id));
-        rooms.vote("a",id,"tmdb-movie-1",new MovieRooms.Vote(true));
         rooms.vote("b",id,"tmdb-movie-1",new MovieRooms.Vote(true));
+        assertThrows(ResponseStatusException.class,()->rooms.more("c",id));
+        rooms.more("b",id);
         assertThrows(ResponseStatusException.class,()->rooms.more("b",id));
-        rooms.more("a",id);
+        assertEquals(0,db.queryForObject("select count(*) from movie_room_vote where room=? and actor='a'",Integer.class,id));
+        rooms.vote("a",id,"tmdb-movie-1",new MovieRooms.Vote(true));
         assertEquals(2,db.queryForObject("select count(*) from movie_room_title where room=?",Integer.class,id));
         assertEquals(List.of("tmdb-movie-1"),rooms.state("a",id).get("matches"));
         assertEquals(2,db.queryForObject("select count(*) from movie_room_vote where room=?",Integer.class,id));

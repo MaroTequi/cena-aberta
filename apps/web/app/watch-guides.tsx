@@ -5,6 +5,68 @@ const guides = [
   {
     category: "Filmes",
     source: "Omelete",
+    title: "Dez filmes para descobrir no Disney+",
+    href: "https://www.omelete.com.br/filmes/disney-melhores-filmes-para-ver-agora",
+  },
+  {
+    category: "Séries",
+    source: "AdoroCinema",
+    title: "Dez minisséries de suspense, drama e ficção científica",
+    image: "https://br.web.img3.acsta.net/img/94/6a/946a3dcb306c6d789d94cb70dba8398f.jpg",
+    href: "https://www.adorocinema.com/noticias/series/noticia-1000202123/",
+  },
+  {
+    category: "Animes",
+    source: "Omelete",
+    title: "Animes para explorar na Netflix",
+    href: "https://www.omelete.com.br/mangas-animes/melhores-animes-netflix",
+  },
+  {
+    category: "Filmes",
+    source: "Omelete",
+    title: "Os destaques de 2026 na seleção do Omelete",
+    href: "https://www.omelete.com.br/filmes/melhores-filmes-2026",
+  },
+  {
+    category: "Séries",
+    source: "AdoroCinema",
+    title: "De Chernobyl a A Queda da Casa de Usher: três minisséries para maratonar",
+    href: "https://www.adorocinema.com/slideshows/series/slideshow-1000225329/",
+  },
+  {
+    category: "Animes",
+    source: "Omelete",
+    title: "Doze animes para assistir em casal",
+    image:
+      "https://cdn.ome.lt/Nrxuih6DoJErD3sCJBnxBf3hip0=/1200x630/smart/filters:format(webp)/extras/conteudos/animes_dia_dos_anamorados.jpg",
+    href: "https://www.omelete.com.br/mangas-animes/lista-melhores-animes-assistir-casal-namorados",
+  },
+  {
+    category: "Filmes",
+    source: "Omelete",
+    title: "Guia de lançamentos de 2026 e onde assistir",
+    image:
+      "https://cdn.ome.lt/1aCbvWBogRgLO7ll6ivGxn5xyq4=/1200x630/smart/filters:format(webp)/extras/conteudos/DESTAQUE_INTERNO.png",
+    href: "https://www.omelete.com.br/filmes/25-melhores-filmes-imperdiveis-para-ver-2026",
+  },
+  {
+    category: "Séries",
+    source: "AdoroCinema",
+    title: "Três minisséries curtas na Netflix",
+    image: "https://br.web.img3.acsta.net/img/11/57/1157574afeb2201a4bb889345f7c8518.jpg",
+    href: "https://www.adorocinema.com/noticias/series/noticia-1000216353/",
+  },
+  {
+    category: "Animes",
+    source: "Omelete",
+    title: "Bleach e outros animes para conhecer no Disney+",
+    image:
+      "https://cdn.ome.lt/Bi09ImCIWO_Je2GGRYQlL7x5dxk=/1200x630/smart/filters:format(webp)/extras/conteudos/animes_disney.png",
+    href: "https://www.omelete.com.br/mangas-animes/10-melhores-animes-assistir-disney-plus",
+  },
+  {
+    category: "Filmes",
+    source: "Omelete",
     title: "Filmes para ver no Globoplay",
     image:
       "https://cdn.ome.lt/yUgwvetHW0np3z9EQ2wz5b44HlU=/1200x630/smart/filters:format(webp)/extras/conteudos/melhores-filmes-globoplay-2025.png",

@@ -457,7 +457,7 @@ try {
   const gatedApi=await fetch(web+"/api/v1/titles",{headers:accountHeaders});
   assert.equal(gatedApi.status,403);
   assert.equal((await gatedApi.json()).code,"PROFILE_REQUIRED");
-  const ownProfile=await fetch(web+"/api/v1/me/profile",{method:"PUT",headers:accountHeaders,body:JSON.stringify({username:"conta_teste",name:"Conta teste",avatar})});
+  const ownProfile=await fetch(web+"/api/v1/me/profile",{method:"PUT",headers:accountHeaders,body:JSON.stringify({username:"contateste",name:"Conta teste",avatar})});
   assert.equal(ownProfile.status,200,await ownProfile.text());
   const csv=Buffer.from('Name,Year,Letterboxd URI\n"Filme simulado",2024,https://letterboxd.com/film/example/\n');
   const zipName=Buffer.from("watchlist.csv");
@@ -502,11 +502,8 @@ try {
   assert.equal(new URL(roomVisitor.headers.get("location"),web).searchParams.get("next"),"/salas?sala="+createdRoom.id);
   const specialName="Maro fã / anime #1!";
   const specialProfile=await fetch(web+"/api/v1/me/profile",{method:"PUT",headers:accountHeaders,body:JSON.stringify({username:specialName,name:"Conta teste"})});
-  assert.equal(specialProfile.status,200);
-  const specialLookup=await fetch(web+"/api/v1/profiles?username="+encodeURIComponent(specialName),{headers:accountHeaders});
-  assert.equal(specialLookup.status,200);
-  assert.equal((await specialLookup.json()).profile.username,"maro fã / anime #1!");
-  assert.equal((await fetch(web+"/api/v1/me/profile",{method:"PUT",headers:accountHeaders,body:JSON.stringify({username:"conta_teste",name:"Conta teste"})})).status,200);
+  assert.equal(specialProfile.status,400);
+  assert.equal((await fetch(web+"/api/v1/me/profile",{method:"PUT",headers:accountHeaders,body:JSON.stringify({username:"contateste",name:"Conta teste"})})).status,200);
   const watchResponse=await fetch(web+"/api/v1/titles/demo-mare-alta/providers",{headers:accountHeaders});
   assert.equal(watchResponse.status,200,"Onde assistir precisa passar pelo BFF.");
   assert.deepEqual((await watchResponse.json()).stream.map(provider=>provider.id),[9002]);
@@ -561,7 +558,7 @@ try {
   const signed=await emailSignIn({email:email.toUpperCase(),password:newPassword});
   assert.ok(signed);
   const preserved=await fetch(web+"/api/v1/me",{headers:{Cookie:signed}});
-  assert.equal((await preserved.json()).profile.username,"conta_teste");
+  assert.equal((await preserved.json()).profile.username,"contateste");
   assert.equal((await fetch(web+"/obra/demo-lua-de-papel",{redirect:"manual"})).status,307);
   const dedicated=await fetch(web+"/obra/demo-lua-de-papel",{headers:{Cookie:signed}});
   assert.equal(dedicated.status,200);
@@ -573,7 +570,7 @@ try {
   const friendRequest=await fetch(web+"/api/v1/friends",{method:"POST",headers:finalHeaders,body:JSON.stringify({username:"testador"})});
   assert.equal(friendRequest.status,200);const friendship=await friendRequest.json();
   const notifications=()=>request(social,"/notifications");
-  const hasFriendRequest=async()=>(await notifications()).items.some(i=>i.kind==="friend"&&i.target==="conta_teste");
+  const hasFriendRequest=async()=>(await notifications()).items.some(i=>i.kind==="friend"&&i.target==="contateste");
   assert(await hasFriendRequest());
   assert.equal((await fetch(web+"/api/v1/notifications")).status,401);
   const senderInbox=await fetch(web+"/api/v1/notifications",{headers:finalHeaders});
@@ -610,7 +607,7 @@ try {
   const publicFriends=await fetch(web+"/api/v1/friends/profile?username=testador",{headers:finalHeaders});
   assert.equal(publicFriends.status,200);
   const publicFriendsData=await publicFriends.json();
-  assert(publicFriendsData.items.some(p=>p.username==="conta_teste"));
+  assert(publicFriendsData.items.some(p=>p.username==="contateste"));
   assert(publicFriendsData.items.every(p=>Object.keys(p).sort().join(",")==="avatar,name,username"));
   assert.equal((await fetch(web+"/api/v1/friends/profile?username=testador")).status,401);
   const friendList=await fetch(web+"/api/v1/friends",{headers:finalHeaders});
@@ -642,20 +639,20 @@ try {
   const visibilityUpdate=async(section,visible)=>{
     const r=await fetch(web+"/api/v1/me/visibility",{method:"PUT",headers:finalHeaders,body:JSON.stringify({section,visible})});assert.equal(r.status,200);
   };
-  const visitor=()=>request(social,"/profiles?username=conta_teste");
+  const visitor=()=>request(social,"/profiles?username=contateste");
   await visibilityUpdate("all",true);
   const shared=await visitor();
   assert(shared.library.some(i=>i.interest));assert(shared.library.some(i=>i.watched));assert(shared.ranking.length);assert(shared.viewings.length);assert.equal("lists" in shared,false);
   await visibilityUpdate("all",false);
   const hidden=await visitor();for(const field of ["library","ranking","viewings"])assert.deepEqual(hidden[field],[],field+" must be private");
-  const hiddenLegacy=await request(social,"/profiles/conta_teste");assert.deepEqual(hiddenLegacy.library,[]);
+  const hiddenLegacy=await request(social,"/profiles/contateste");assert.deepEqual(hiddenLegacy.library,[]);
   const ownHidden=await fetch(web+"/api/v1/me",{headers:finalHeaders});assert((await ownHidden.json()).library.length);
   await visibilityUpdate("watchlist",true);
   const onlyWatchlist=await visitor();assert(onlyWatchlist.library.some(i=>i.interest));assert(onlyWatchlist.library.every(i=>!i.watched&&i.rating===null&&i.review===null));assert.deepEqual(onlyWatchlist.ranking,[]);
   await visibilityUpdate("watchlist",false);await visibilityUpdate("ranking",true);
   const onlyRanking=await visitor();assert(onlyRanking.ranking.length);assert.deepEqual(onlyRanking.library,[]);
   await visibilityUpdate("ranking",false);await visibilityUpdate("diary",true);
-  const publicDiary=await request(social,"/diary?page=1&username=conta_teste");
+  const publicDiary=await request(social,"/diary?page=1&username=contateste");
   const onlyDiary=await visitor();assert.deepEqual(publicDiary.items,onlyDiary.viewings);assert(onlyDiary.viewings.length);assert.deepEqual(onlyDiary.library,[]);
   await visibilityUpdate("all",false);await visibilityUpdate("watched",true);
   assert.equal((await fetch(web+"/api/v1/me/visibility",{method:"PUT",headers:finalHeaders,body:JSON.stringify({section:"actor",visible:true})})).status,400);

@@ -14,7 +14,9 @@ import static br.com.cenaaberta.Guards.*;
 @RestController
 public class Profiles {
 
-    public record Profile(String username,String name,String bio,String avatar) {}
+    public record Profile(String username,String name,String bio,String avatar,List<Integer> providers) {
+        public Profile(String username,String name,String bio,String avatar) { this(username,name,bio,avatar,null); }
+    }
 
     record ProfileVisibility(String section,Boolean visible) {}
 
@@ -44,7 +46,7 @@ public class Profiles {
 
     }
 
-    @PutMapping("/me/profile")
+    @PutMapping("/me/profile") @Transactional
     Map<String,Object> profile(@RequestHeader("X-Actor") String actor,@RequestBody Profile input) {
 
         validateActor(actor);
@@ -64,6 +66,7 @@ public class Profiles {
                 if (Rows.exists(db,"select count(*) from profile where actor=?",actor)) fail(HttpStatus.FORBIDDEN,"Acesso suspenso.");
 
                 db.update("insert into profile(actor,username,name,bio,avatar) values(?,?,?,?,?)",actor,username,name,bio,avatar);
+                if(input.providers()!=null) StreamingServices.replace(db,actor,input.providers());
 
             }
 
@@ -83,7 +86,7 @@ public class Profiles {
 
         actors.requireActive(actor);
 
-        var target=Rows.one(db,"select actor,username,name,bio,avatar from profile where username=? and active=true",ProfileFields.username(username));
+        var target=Rows.one(db,"select actor,username,name,bio,avatar from profile where username=? and active=true",ProfileFields.lookupUsername(username));
 
         return dashboard(target,(String)target.get("actor"),false,summary,null);
 

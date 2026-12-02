@@ -1,4 +1,5 @@
 "use client";
+import { OnlineBadge, useOnlinePeople } from "../presence";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { UiIcon } from "../ui-icons";
@@ -22,6 +23,7 @@ async function api(path: string, method = "GET", body?: unknown) {
   return data;
 }
 export function FriendsPanel({ profile }: { profile: { name: string; avatar?: string } }) {
+  const online = new Set(useOnlinePeople().map((p) => p.username));
   const [people, setPeople] = useState<Person[]>([]),
     [results, setResults] = useState<Person[]>([]),
     [query, setQuery] = useState(""),
@@ -64,6 +66,7 @@ export function FriendsPanel({ profile }: { profile: { name: string; avatar?: st
           <span>
             <strong>{p.name}</strong>
             <small>@{p.username}</small>
+            {p.relationship === "friends" && online.has(p.username) && <OnlineBadge />}
           </span>
         </a>
         <div className="friend-actions">

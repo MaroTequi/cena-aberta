@@ -110,7 +110,7 @@ export function ReviewEditor({
     );
   if (!editing)
     return (
-      <div className="form">
+      <div className="form work-review-editor">
         <strong>Minha resenha</strong>
         <p className="review-text">{review || "Sem resenha."}</p>
         {conflict && (
@@ -141,11 +141,13 @@ export function ReviewEditor({
       </div>
     );
   return (
-    <div className="form">
+    <div className="form work-review-editor">
       <label htmlFor={inputId}>Minha resenha</label>
       <textarea
         id={inputId}
         name="review"
+        rows={5}
+        placeholder="O que você achou da obra?"
         maxLength={3000}
         value={review}
         disabled={disabled || saving}

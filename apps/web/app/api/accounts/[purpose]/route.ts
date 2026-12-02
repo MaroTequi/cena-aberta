@@ -1,5 +1,20 @@
 import { accountRequest } from "../../../../lib/accounts";
 
+export async function GET(_request: Request, { params }: { params: Promise<{ purpose: string }> }) {
+  const { purpose } = await params;
+  const headers = { "Cache-Control": "no-store" };
+  if (purpose !== "reset" || process.env.OIDC_ISSUER || process.env.EMAIL_ACCOUNTS !== "true")
+    return Response.json({ available: false }, { status: 404, headers });
+  let available = false;
+  try {
+    const response = await accountRequest("reset/availability");
+    available = response.ok && (await response.json()).available === true;
+  } catch {
+    // The account service could not confirm readiness.
+  }
+  return Response.json({ available }, { status: available ? 200 : 503, headers });
+}
+
 export async function POST(request: Request, { params }: { params: Promise<{ purpose: string }> }) {
   const { purpose } = await params;
   if (process.env.OIDC_ISSUER || process.env.EMAIL_ACCOUNTS !== "true" || !["register", "reset"].includes(purpose))

@@ -57,7 +57,9 @@ export async function catalog(
 export async function detail(id: string): Promise<Title> {
   return (await request("/api/v1/titles/" + encodeURIComponent(id))).json();
 }
-export const origin = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "");
+const alphaOrigin = "https://cena-aberta-alpha.tail79e9bd.ts.net";
+const configuredOrigin = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/$/, "");
+export const origin = configuredOrigin?.startsWith("https://") ? configuredOrigin : alphaOrigin;
 export const onlineAvailable = Boolean(
   origin &&
   /^https:\/\//.test(origin) &&
@@ -66,16 +68,28 @@ export const onlineAvailable = Boolean(
 );
 export type Item = { number: number; name: string; summary?: string };
 async function request(path: string, options: RequestInit = {}) {
-  if (!onlineAvailable) throw Error("Configure a conexão com o Cena Aberta.");
+  if (!onlineAvailable) throw Error("Abra o Cena Aberta pelo endereço da alpha para entrar.");
   const response = await fetch(origin + path, {
     credentials: "include",
     ...options,
-  });
+  }).catch(() => { throw Error("Não foi possível alcançar o servidor do Cena Aberta. Tente novamente em instantes."); });
   if (!response.ok) {
+    if (response.status === 401 && path === "/api/auth/callback/email-account") throw Error("Confira o e-mail e a senha.");
     const error = await response.json().catch(() => ({}));
     throw Error(error.message || "Não foi possível acessar a conta.");
   }
   return response;
+}
+
+export async function heartbeat() {
+  await request("/api/v1/presence", {
+    method: "PUT",
+    headers: { Origin: origin! },
+  });
+}
+
+export async function feedbackAccess(): Promise<{ admin: boolean }> {
+  return (await request("/api/v1/feedback/access", { cache: "no-store" })).json();
 }
 
 export async function session() {
@@ -152,8 +166,48 @@ export async function save(
   });
 }
 
-export async function register(email: string) {
-  await request("/api/accounts/register", {
+const recoveryUnavailable = "A recuperação de senha está indisponível. Tente novamente em instantes.";
+const recoveryConnection = "Não foi possível conectar ao Cena Aberta. Confira sua conexão e tente novamente.";
+
+async function recoveryRequest(email?: string) {
+  if (!onlineAvailable) throw Error(recoveryConnection);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const checking = email === undefined;
+    const response = await fetch(origin + "/api/accounts/reset", {
+      method: checking ? "GET" : "POST",
+      headers: checking ? { Accept: "application/json" } : { Origin: origin!, "Content-Type": "application/json" },
+      body: checking ? undefined : JSON.stringify({ email }),
+      signal: controller.signal,
+    });
+    if (checking && response.ok && (await response.json()).available === true) return;
+    if (!checking && response.status === 202) return;
+    if (response.status === 429) return "Aguarde um pouco antes de solicitar outro link.";
+    return recoveryUnavailable;
+  } catch {
+    return recoveryConnection;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function checkPasswordRecovery() {
+  const error = await recoveryRequest();
+  if (error) throw Error(error);
+}
+
+export async function requestAccountLink(
+  purpose: "register" | "reset",
+  email: string,
+) {
+  if (purpose === "reset") {
+    await checkPasswordRecovery();
+    const error = await recoveryRequest(email.trim());
+    if (error) throw Error(error);
+    return;
+  }
+  await request("/api/accounts/" + purpose, {
     method: "POST",
     headers: { Origin: origin!, "Content-Type": "application/json" },
     body: JSON.stringify({ email: email.trim() }),
@@ -170,7 +224,10 @@ export async function myProfile(): Promise<ProfileDetails> {
   const { profile } = await (await request("/api/v1/me?summary=true")).json();
   return profile ?? { name: "", username: "", bio: "" };
 }
-export async function updateProfile(profile: ProfileDetails) {
+export async function registrationProviders(): Promise<{id:number; name:string}[]> {
+  return (await request("/api/v1/providers")).json();
+}
+export async function updateProfile(profile: ProfileDetails & { providers?: number[] }) {
   await request("/api/v1/me/profile", {
     method: "PUT",
     headers: { Origin: origin!, "Content-Type": "application/json" },
@@ -226,6 +283,38 @@ export async function libraryPage(section: LibrarySection, page: number) {
   const byId = new Map(works.map((w) => [w.id, w]));
   return {
     pages: data.pages,
-    items: ids.map((id) => ({ id, name: byId.get(id)?.name ?? id })),
+    items: ids.map((id) => {
+      const work = byId.get(id);
+      return { id, name: work?.name ?? id, poster: work?.poster ?? null, year: work?.year ?? "" };
+    }),
   };
+}
+
+export type Person = { id: string | null; name: string; username: string; avatar?: string | null; relationship: "friends" | "incoming" | "outgoing" | "none" };
+export async function friendsPage(offset: number): Promise<{ items: Person[]; hasMore: boolean }> {
+  return (await request("/api/v1/friends?offset=" + offset)).json();
+}
+export type BlockedPerson = Pick<Person, "username" | "name" | "avatar">;
+export async function blockedPage(offset: number): Promise<{ items: BlockedPerson[]; hasMore: boolean }> {
+  return (await request("/api/v1/friends/blocked?offset=" + offset)).json();
+}
+export async function setPersonBlocked(username: string, blocked: boolean) {
+  await request("/api/v1/friends/blocked/" + encodeURIComponent(username), {
+    method: blocked ? "PUT" : "DELETE",
+    headers: { Origin: origin! },
+  });
+}
+export async function searchFriends(query: string): Promise<Person[]> {
+  return (await request("/api/v1/friends/search?q=" + encodeURIComponent(query))).json();
+}
+export async function changeFriend(person: Person, action: "invite" | "accept" | "decline" | "cancel" | "remove") {
+  const invite = action === "invite";
+  await request("/api/v1/friends" + (invite ? "" : "/" + encodeURIComponent(person.id!)), {
+    method: invite ? "POST" : "PUT",
+    headers: { Origin: origin!, "Content-Type": "application/json" },
+    body: JSON.stringify(invite ? { username: person.username } : { action }),
+  });
+}
+export async function titleReviews(id: string): Promise<{ username: string; name: string; review: string; rating: number | null; spoiler: boolean }[]> {
+  return (await request("/api/v1/titles/" + encodeURIComponent(id) + "/reviews")).json();
 }

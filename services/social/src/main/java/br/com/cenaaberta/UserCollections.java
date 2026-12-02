@@ -178,7 +178,7 @@ public class UserCollections {
     }
 
     private String visibleOwner(String actor,String username) {
-        var owner=Rows.one(db,"select actor,show_lists from profile where username=? and active=true",ProfileFields.username(username));
+        var owner=Rows.one(db,"select actor,show_lists from profile where username=? and active=true",ProfileFields.lookupUsername(username));
         if(!actor.equals(owner.get("actor")) && !Boolean.TRUE.equals(owner.get("show_lists"))) fail(HttpStatus.FORBIDDEN,"Listas privadas.");
         return (String)owner.get("actor");
     }

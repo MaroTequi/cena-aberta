@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { OnlineBadge } from "../presence";
 import { ProfileAvatar } from "../profile-form";
 type Friend = { username: string; name: string; avatar?: string; joined: boolean; invited: boolean };
-export function RoomFriends({ roomId, full }: { roomId: string; full: boolean }) {
+export function RoomFriends({ roomId, full, online }: { roomId: string; full: boolean; online: Set<string> }) {
   const [friends, setFriends] = useState<Friend[]>([]),
     [more, setMore] = useState(false),
     [loading, setLoading] = useState(true),
@@ -83,6 +84,7 @@ export function RoomFriends({ roomId, full }: { roomId: string; full: boolean })
                   <span>
                     {friend.name}
                     <small>@{friend.username}</small>
+                    {online.has(friend.username) && <OnlineBadge />}
                   </span>
                 </a>
                 <button

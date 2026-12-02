@@ -63,6 +63,13 @@ class EmailAccounts {
         }
     }
 
+    @GetMapping("/reset/availability")
+    Map<String,Boolean> resetAvailability() {
+        if (mode.equals("disabled")) throw error(HttpStatus.SERVICE_UNAVAILABLE,"Envio de e-mail indisponível.");
+        db.queryForObject("select 1", Integer.class);
+        return Map.of("available", true);
+    }
+
     @PostMapping("/{purpose:register|reset}")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void request(@PathVariable String purpose,@RequestBody Input input) {

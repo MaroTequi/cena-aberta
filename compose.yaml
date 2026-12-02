@@ -70,7 +70,10 @@ services:
       social-db:
         condition: service_healthy
   web:
-    build: ./apps/web
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_GOOGLE_PLAY_LISTED: ${GOOGLE_PLAY_LISTED:-false}
     ports:
       - "127.0.0.1:3000:3000"
     environment:

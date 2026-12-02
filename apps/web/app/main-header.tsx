@@ -1,9 +1,11 @@
 "use client";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { EditorialLinks } from "./editorial-links";
 import { HeaderSearch } from "./header-search";
+import { PresenceHeartbeat } from "./presence";
 import { NotificationBell } from "./notification-bell";
 import { CatalogDrawer } from "./catalog-drawer";
 import { ProfileAvatar } from "./profile-form";
@@ -68,7 +70,13 @@ export function MainHeader({
           />
         )}
         <button className="logo" onClick={() => onCategory("all")}>
-          <span className="mark">◈</span> cena<span>aberta</span>
+          <Image
+            src="/brand.png"
+            width={169}
+            height={34}
+            alt="Cena Aberta"
+            style={{ maxWidth: "100%", height: "auto", borderRadius: 5 }}
+          />
         </button>
         {authenticated && <HeaderSearch />}
         <nav aria-label="Navegação principal">
@@ -95,6 +103,7 @@ export function MainHeader({
         <div className={authenticated ? "account account-signed-in" : "account"}>
           {authenticated ? (
             <>
+              <PresenceHeartbeat />
               <NotificationBell />
               <AccountMenu
                 profile={profile}

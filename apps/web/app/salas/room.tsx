@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { OnlineBadge, useOnlinePeople } from "../presence";
 import { RoomFriends } from "./room-friends";
 import { UiIcon } from "../ui-icons";
 import { useRouter } from "next/navigation";
@@ -30,7 +31,19 @@ const genres: Record<number, string> = {
   37: "Faroeste",
 };
 const mediaTypes = { all: "Todos", movie: "Filmes", tv: "Séries", anime: "Animes" };
+type FilterProposal = {
+  id: string;
+  status: "pending" | "approved" | "declined" | "cancelled";
+  proposer: string;
+  mine: boolean;
+  agreed: boolean;
+  approvals: number;
+  genres: number[];
+  media_type: keyof typeof mediaTypes;
+  subscribed_only: boolean;
+};
 type Room = {
+  filterProposal?: FilterProposal;
   type: keyof typeof mediaTypes;
   reconsiderations?: {
     title: string;
@@ -39,6 +52,7 @@ type Room = {
   genres?: number[];
   subscribedOnly?: boolean;
   providerCount?: number;
+  suggestionsExhausted?: boolean;
   genre: number;
   id: string;
   name: string;
@@ -86,8 +100,137 @@ function RoomNavLink({ href, children }: { href: string; children: React.ReactNo
     </a>
   );
 }
+function VotingFilters({
+  room,
+  busy,
+  action,
+}: {
+  room: Room;
+  busy: boolean;
+  action: (work: () => Promise<unknown>) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [type, setType] = useState(room.type);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [subscribed, setSubscribed] = useState(false);
+  const proposal = room.filterProposal;
+  const describe = (type: keyof typeof mediaTypes, selected: number[], subscribed: boolean) =>
+    [
+      mediaTypes[type],
+      selected.length ? selected.map((g) => genres[g]).join(", ") : "Todos os gêneros",
+      subscribed ? "Streamings da turma" : "Qualquer streaming",
+    ].join(" · ");
+  const decide = (approve: boolean) =>
+    action(() => api("/" + room.id + "/filters/" + proposal!.id, "PUT", { approve }));
+  return (
+    <section className="panel" aria-label="Filtros da seleção">
+      {proposal?.status === "pending" ? (
+        <>
+          <h2>{proposal.proposer} sugeriu filtros</h2>
+          <p>{describe(proposal.media_type, proposal.genres, proposal.subscribed_only)}</p>
+          <p>
+            Aplicar no próximo “Ver mais”? {proposal.approvals} de {room.members.length} concordaram.
+          </p>
+          <div className="row">
+            {!proposal.agreed && (
+              <button className="primary" disabled={busy} onClick={() => void decide(true)}>
+                Aplicar filtros
+              </button>
+            )}
+            <button disabled={busy} onClick={() => void decide(false)}>
+              {proposal.mine ? "Retirar proposta" : "Recusar"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <h2>Filtros do próximo “Ver mais”</h2>
+          <p>{describe(room.type, room.genres ?? [], !!room.subscribedOnly)}</p>
+          {proposal && (
+            <p role="status">
+              {proposal.status === "approved"
+                ? "O grupo aprovou os filtros."
+                : proposal.status === "declined"
+                  ? "O grupo recusou a proposta."
+                  : "Proposta cancelada."}
+            </p>
+          )}
+          {editing ? (
+            <form
+              className="form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void action(async () => {
+                  await api("/" + room.id + "/filters", "POST", { type, genres: selected, subscribedOnly: subscribed });
+                  setEditing(false);
+                });
+              }}
+            >
+              <label>
+                Tipo de obra
+                <select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+                  {Object.entries(mediaTypes).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <fieldset className="room-genre-filter">
+                <legend>Gêneros</legend>
+                <div className="room-genre-options">
+                  {Object.entries(genres).map(([k, v]) => {
+                    const n = Number(k);
+                    return (
+                      <button
+                        type="button"
+                        key={k}
+                        aria-pressed={n ? selected.includes(n) : selected.length === 0}
+                        onClick={() =>
+                          setSelected((old) => (!n ? [] : old.includes(n) ? old.filter((g) => g !== n) : [...old, n]))
+                        }
+                      >
+                        {v}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <label>
+                <input type="checkbox" checked={subscribed} onChange={(e) => setSubscribed(e.target.checked)} /> Só os
+                streamings da turma
+              </label>
+              <div className="row">
+                <button type="button" disabled={busy} onClick={() => setEditing(false)}>
+                  Cancelar
+                </button>
+                <button className="primary" disabled={busy}>
+                  Enviar proposta
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              disabled={busy}
+              onClick={() => {
+                setType(room.type);
+                setSelected(room.genres ?? []);
+                setSubscribed(!!room.subscribedOnly);
+                setEditing(true);
+              }}
+            >
+              Sugerir filtros
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 export function MovieRoom({ id, profile }: { id?: string; profile: { name: string; avatar?: string } }) {
   const router = useRouter();
+  const onlinePeople = useOnlinePeople(id);
+  const online = new Set(onlinePeople.map((p) => p.username));
   const [room, setRoom] = useState<Room | null>(null),
     [rooms, setRooms] = useState<Summary[]>([]),
     [join, setJoin] = useState(false);
@@ -337,6 +480,18 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
       )}
       {!id && (
         <div className="room-home">
+          {onlinePeople.length > 0 && (
+            <section className="panel">
+              <h2>Amigos online</h2>
+              <ul>
+                {onlinePeople.map((person) => (
+                  <li key={person.username}>
+                    <a href={"/?usuario=" + encodeURIComponent(person.username)}>{person.name}</a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="panel">
             <h2>Crie sua sala</h2>
             <p>
@@ -450,11 +605,14 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                     className="room-member-link"
                     key={index}
                     href={m.isSelf || !m.username ? undefined : "/?usuario=" + encodeURIComponent(m.username)}
-                    aria-label={m.isSelf ? "Seu perfil" : "Ver perfil de " + m.name}
+                    aria-label={
+                      (m.isSelf ? "Seu perfil" : "Ver perfil de " + m.name) + (online.has(m.username) ? ", online" : "")
+                    }
                   >
                     <ProfileAvatar name={m.name} avatar={m.avatar} />
                     <span>
                       {m.name}
+                      {online.has(m.username) && <OnlineBadge />}
                       <small>
                         {room.status === "lobby" ? "Na sala" : "votou " + m.voted + " de " + room.titles.length}
                       </small>
@@ -477,17 +635,26 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                       className="room-member-link"
                       key={index}
                       href={m.isSelf || !m.username ? undefined : "/?usuario=" + encodeURIComponent(m.username)}
-                      aria-label={m.isSelf ? "Seu perfil" : "Ver perfil de " + m.name}
+                      aria-label={
+                        (m.isSelf ? "Seu perfil" : "Ver perfil de " + m.name) +
+                        (online.has(m.username) ? ", online" : "")
+                      }
                     >
                       <ProfileAvatar name={m.name} avatar={m.avatar} />
                       <span>
                         {m.name}
+                        {online.has(m.username) && <OnlineBadge />}
                         <small>{m.isSelf ? "Você" : "Na sala"}</small>
                       </span>
                     </a>
                   ))}
                 </div>
-                <RoomFriends key={room.id + room.members.length} roomId={room.id} full={room.members.length >= 8} />
+                <RoomFriends
+                  online={online}
+                  key={room.id + room.members.length}
+                  roomId={room.id}
+                  full={room.members.length >= 8}
+                />
                 <div className="room-lobby-link">
                   <label htmlFor="room-link">Link da sala</label>
                   <div className="room-lobby-link-row">
@@ -648,6 +815,9 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
               </section>
             </div>
           )}
+          {room.status === "voting" && (
+            <VotingFilters key={room.id + (room.filterProposal?.id ?? "")} room={room} busy={busy} action={action} />
+          )}
           {room.status === "voting" && !!room.reconsiderations?.length && (
             <section className="panel room-reconsider" aria-label="Segunda rodada">
               <span className="room-eyebrow">A MAIORIA QUER VER</span>
@@ -787,6 +957,17 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                     </div>
                     <p className="muted room-hint">Esquerda para passar · direita para curtir</p>
                   </>
+                ) : room.suggestionsExhausted || room.titles.length >= 1000 ? (
+                  <section className="panel" role="status">
+                    <UiIcon name="finish" />
+                    <h2>Fim da seleção</h2>
+                    <p>
+                      {room.titles.length >= 1000
+                        ? "A sala chegou ao limite de 1.000 obras."
+                        : "Acabaram as sugestões para os filtros desta sala. Vocês podem propor outros filtros para continuar."}
+                    </p>
+                    {matches.length > 0 && <p>Os matches do grupo estão em Veremos!</p>}
+                  </section>
                 ) : (
                   <section className="panel">
                     <h2>{done ? "Rodada concluída" : "Você terminou!"}</h2>
@@ -795,20 +976,19 @@ export function MovieRoom({ id, profile }: { id?: string; profile: { name: strin
                         ? matches.length
                           ? "Escolham um dos matches ao lado."
                           : "Nenhum filme teve unanimidade ainda. Continuem com sugestões do TMDB."
-                        : "Aguarde os votos do grupo. Os matches aparecem automaticamente."}
+                        : "Você pode votar em mais obras enquanto o grupo termina. Os matches aparecem automaticamente."}
                     </p>
-                    {done &&
-                      (room.isOwner ? (
-                        <button
-                          className="primary"
-                          disabled={busy}
-                          onClick={() => void action(() => api("/" + id + "/more", "POST"))}
-                        >
-                          {busy ? "Buscando filmes…" : "Continuar com sugestões"}
-                        </button>
-                      ) : (
-                        <p>O anfitrião pode adicionar mais sugestões.</p>
-                      ))}
+                    <button
+                      className="primary"
+                      disabled={busy || room.filterProposal?.status === "pending"}
+                      onClick={() => void action(() => api("/" + id + "/more", "POST"))}
+                    >
+                      {room.filterProposal?.status === "pending"
+                        ? "Aguardando decisão dos filtros"
+                        : busy
+                          ? "Buscando sugestões…"
+                          : "Continuar com sugestões"}
+                    </button>
                   </section>
                 )}
               </section>

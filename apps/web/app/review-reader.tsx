@@ -81,9 +81,11 @@ export function ReviewReader({
   if (!name)
     return (
       <>
-        {votes}
         {review}
-        {report}
+        <div className="work-review-tools">
+          {votes}
+          {report}
+        </div>
       </>
     );
   return (

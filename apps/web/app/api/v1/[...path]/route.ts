@@ -9,7 +9,10 @@ async function proxy(request: Request, { params }: { params: Promise<{ path: str
   if (!route) return Response.json({ message: "Operação não encontrada." }, { status: 404 });
   const session = (await getServerSession(authOptions)) as { actor?: string } | null;
   if (!session?.actor) return Response.json({ message: "Entre para continuar." }, { status: 401 });
-  if (!(request.method === "GET" && path === "me") && !(request.method === "PUT" && path === "me/profile")) {
+  if (
+    !(request.method === "GET" && (path === "me" || path === "providers")) &&
+    !(request.method === "PUT" && path === "me/profile")
+  ) {
     try {
       if ((await profileState(session.actor)).needsProfile)
         return Response.json(

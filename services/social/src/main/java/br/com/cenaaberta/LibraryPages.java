@@ -49,7 +49,7 @@ public class LibraryPages {
         String owner = actor;
         boolean visitor = username != null;
         if (visitor) {
-            owner = (String)Rows.one(db,"select actor from profile where username=? and active=true", ProfileFields.username(username)).get("actor");
+            owner = (String)Rows.one(db,"select actor from profile where username=? and active=true", ProfileFields.lookupUsername(username)).get("actor");
             if (!Boolean.TRUE.equals(visibilities.read(owner).get(section)))
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }

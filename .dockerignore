@@ -13,3 +13,5 @@ data
 **/*.key
 backups
 .private-backups
+
+releases/android

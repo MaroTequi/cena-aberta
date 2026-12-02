@@ -87,6 +87,8 @@ public class MovieRooms {
         var targets=db.queryForList("select p.actor from friendship f join profile p on p.actor=case when f.requester=? then f.recipient else f.requester end where (f.requester=? or f.recipient=?) and f.status='accepted' and p.active=true and p.username=?",String.class,actor,actor,actor,input.username());
         if(targets.isEmpty())fail(HttpStatus.FORBIDDEN,"Você só pode convidar seus amigos.");
         String target=targets.getFirst();
+        if(db.queryForList("select id from friendship where status='accepted' and ((requester=? and recipient=?) or (requester=? and recipient=?)) for update",actor,target,target,actor).isEmpty())
+            fail(HttpStatus.FORBIDDEN,"Você só pode convidar seus amigos.");
         if(member(id,target))return Map.of("joined",true);
         if(db.queryForObject("select count(*) from movie_room_invitation where room=? and recipient=?",Integer.class,id,target)>0)return Map.of("invited",true);
         if(db.queryForObject("select count(*) from movie_room_member where room=?",Integer.class,id)>=8)fail(HttpStatus.CONFLICT,"A sala já tem 8 participantes.");
@@ -116,6 +118,7 @@ public class MovieRooms {
             return Map.of("dissolved",true);
         }
         db.update("delete from movie_room_invitation where room=? and recipient=?",id,actor);
+        db.update("update room_filter_proposal set status='cancelled' where room=? and status='pending'",id);
         db.update("delete from movie_room_member where room=? and actor=?",id,actor);
         db.update("delete from room_end_notice where room=? and recipient=?",id,actor);
         return Map.of("dissolved",false);
@@ -152,6 +155,12 @@ public class MovieRooms {
     Map<String,Object> settings(@RequestHeader("X-Actor") String actor,@PathVariable String id,@RequestBody Settings input){
         var r=room(id,true);owner(r,actor);
         if(!r.get("status").equals("lobby"))fail(HttpStatus.CONFLICT,"Os filtros só podem mudar antes do início. Crie outra sala para trocar.");
+        var filters=normalize(r,input);
+        applyFilters(id,filters);
+        return Map.of("genre",filters.genre(),"genres",filters.genres(),"type",filters.type(),"subscribedOnly",filters.subscribedOnly());
+    }
+
+    private Settings normalize(Map<String,Object> r,Settings input){
         String type=input.type()==null?(String)r.get("media_type"):input.type();
         if(!Set.of("movie","tv","anime","all").contains(type))fail(HttpStatus.BAD_REQUEST,"Tipo de obra inválido.");
         List<Integer> selected=input.genres();
@@ -164,8 +173,59 @@ public class MovieRooms {
         if(selected.size()>GENRES.size()||selected.stream().anyMatch(g->g==null||!GENRES.contains(g)))fail(HttpStatus.BAD_REQUEST,"Gênero inválido.");
         selected=selected.stream().distinct().sorted().toList();
         int legacy=selected.isEmpty()?0:selected.getFirst();
-        db.update("update movie_room set genre=?,genres=?,media_type=?,subscribed_only=? where id=?",legacy,selected.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")),type,subscribedOnly,id);
-        return Map.of("genre",legacy,"genres",selected,"type",type,"subscribedOnly",subscribedOnly);
+        return new Settings(legacy,selected,type,subscribedOnly);
+    }
+    private String genreList(Settings filters){
+        return filters.genres().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+    }
+    private void applyFilters(String id,Settings filters){
+        db.update("update movie_room set genre=?,genres=?,media_type=?,subscribed_only=? where id=?",
+            filters.genre(),genreList(filters),filters.type(),filters.subscribedOnly(),id);
+    }
+    private boolean pendingFilter(String id){
+        return Rows.exists(db,"select count(*) from room_filter_proposal where room=? and status='pending'",id);
+    }
+
+    @PostMapping("/{id}/filters") @Transactional
+    Map<String,String> proposeFilters(@RequestHeader("X-Actor") String actor,@PathVariable String id,@RequestBody Settings input){
+        var r=room(id,true);requireMember(id,actor);
+        if(!"voting".equals(r.get("status")) || pendingFilter(id))fail(HttpStatus.CONFLICT,"A sala não pode receber outra proposta agora.");
+        var filters=normalize(r,input);
+        if(filters.genres().equals(genres(r)) && filters.type().equals(r.get("media_type")) && filters.subscribedOnly()==subscribedOnly(r))
+            fail(HttpStatus.BAD_REQUEST,"Altere pelo menos um filtro.");
+        if(filters.subscribedOnly() && providers(id).isEmpty())fail(HttpStatus.CONFLICT,NO_PROVIDERS);
+        String proposal=UUID.randomUUID().toString();
+        db.update("delete from room_filter_proposal where room=?",id);
+        db.update("insert into room_filter_proposal(id,room,proposer,genres,media_type,subscribed_only) values(?,?,?,?,?,?)",
+            proposal,id,actor,genreList(filters),filters.type(),filters.subscribedOnly());
+        db.update("insert into room_filter_approval(proposal,actor) values(?,?)",proposal,actor);
+        return Map.of("id",proposal);
+    }
+    record FilterDecision(Boolean approve) {}
+    @PutMapping("/{id}/filters/{proposal}") @Transactional
+    Map<String,String> decideFilters(@RequestHeader("X-Actor") String actor,@PathVariable String id,@PathVariable String proposal,@RequestBody FilterDecision decision){
+        var r=room(id,true);requireMember(id,actor);
+        if(!"voting".equals(r.get("status")))fail(HttpStatus.CONFLICT,"A votação terminou.");
+        if(decision.approve()==null)fail(HttpStatus.BAD_REQUEST,"Informe sua decisão.");
+        var rows=db.queryForList("select * from room_filter_proposal where room=? and id=?",id,proposal);
+        if(rows.isEmpty())fail(HttpStatus.CONFLICT,"Esta proposta foi substituída.");
+        var row=rows.getFirst();
+        String status=(String)row.get("status");
+        if(!"pending".equals(status))return Map.of("status",status);
+        if(!decision.approve()){
+            status=actor.equals(row.get("proposer"))?"cancelled":"declined";
+        }else{
+            if(!Rows.exists(db,"select count(*) from room_filter_approval where proposal=? and actor=?",proposal,actor))
+                db.update("insert into room_filter_approval(proposal,actor) values(?,?)",proposal,actor);
+            if(Rows.exists(db,"select count(*) from movie_room_member m where room=? and not exists(select 1 from room_filter_approval a where a.proposal=? and a.actor=m.actor)",id,proposal))
+                return Map.of("status","pending");
+            var selected=genres(row);
+            applyFilters(id,new Settings(selected.isEmpty()?0:selected.getFirst(),selected,(String)row.get("media_type"),subscribedOnly(row)));
+            db.update("update movie_room set suggestion_page=1 where id=?",id);
+            status="approved";
+        }
+        db.update("update room_filter_proposal set status=? where id=?",status,proposal);
+        return Map.of("status",status);
     }
     @PostMapping("/{id}/start")
     @Transactional
@@ -210,9 +270,9 @@ public class MovieRooms {
     }
     private void addSuggestions(String id) {
         var excluded=db.queryForList("select title from movie_room_title where room=?",String.class,id);
-        if(excluded.size()>=1000)fail(HttpStatus.CONFLICT,"Esta sala atingiu o limite de filmes. Crie outra sala.");
+        if(excluded.size()>=1000)return;
         int page=db.queryForObject("select suggestion_page from movie_room where id=?",Integer.class,id);
-        if(page>499)fail(HttpStatus.CONFLICT,"Não há mais sugestões nesta sala.");
+        if(page>499)return;
         var watched=db.queryForList("select distinct l.title from library l join movie_room_member m on m.actor=l.actor where m.room=? and l.watched=true limit 10000",String.class,id);
         var liked=db.queryForList("select title from movie_room_vote where room=? and liked=true group by title order by count(*) desc limit 40",String.class,id);
         try {
@@ -222,22 +282,21 @@ public class MovieRooms {
             if(response.statusCode()!=200)throw new IllegalStateException();
             var data=mapper.readTree(response.body());int position=excluded.size();
             var added=new HashSet<>(excluded);
-            for(var film:data.path("items"))if(matchesType(film,(String)settings.get("media_type"))&&added.add(film.path("id").asText())){
+            for(var film:data.path("items"))if(position<1000&&matchesType(film,(String)settings.get("media_type"))&&added.add(film.path("id").asText())){
                 db.update("insert into movie_room_title(room,title,position,snapshot) values(?,?,?,?)",id,film.path("id").asText(),position++,film.toString());
             }
-            db.update("update movie_room set suggestion_page=? where id=?",data.path("nextPage").asInt(page+2),id);
-            if(position==excluded.size())fail(HttpStatus.CONFLICT,"Nenhuma sugestão nova encontrada. Tente outra rodada mais tarde.");
+            db.update("update movie_room set suggestion_page=? where id=?",data.path("exhausted").asBoolean()?501:data.path("nextPage").asInt(page+2),id);
         }catch(ResponseStatusException e){throw e;}catch(Exception e){if(e instanceof InterruptedException)Thread.currentThread().interrupt();fail(HttpStatus.SERVICE_UNAVAILABLE,"Sugestões indisponíveis. Seus votos foram preservados; tente novamente.");}
     }
     @PostMapping("/{id}/more")
     @Transactional
     Map<String,String> more(@RequestHeader("X-Actor") String actor,@PathVariable String id){
-        var r=room(id,true);owner(r,actor);
+        var r=room(id,true);requireMember(id,actor);
         if(!r.get("status").equals("voting"))fail(HttpStatus.CONFLICT,"A sala não está em votação.");
-        int titles=db.queryForObject("select count(*) from movie_room_title where room=?",Integer.class,id);
-        int members=db.queryForObject("select count(*) from movie_room_member where room=?",Integer.class,id);
-        int votes=db.queryForObject("select count(*) from movie_room_vote where room=?",Integer.class,id);
-        if(votes<titles*members)fail(HttpStatus.CONFLICT,"Aguarde todos terminarem a rodada.");
+        if(pendingFilter(id))fail(HttpStatus.CONFLICT,"Respondam à proposta de filtros antes de buscar mais obras.");
+        boolean pending=Rows.exists(db,"select count(*) from movie_room_title t where t.room=? and not exists "
+            + "(select 1 from movie_room_vote v where v.room=t.room and v.title=t.title and v.actor=?)",id,actor);
+        if(pending)fail(HttpStatus.CONFLICT,"Ainda há obras para você votar nesta sala.");
         addSuggestions(id);return Map.of("id",id);
     }
     @GetMapping("/{id}")
@@ -259,8 +318,22 @@ public class MovieRooms {
         var members=db.queryForList("select case when p.active then p.username else '' end as username,case when p.active then p.name else 'Conta indisponível' end as name,case when p.active then p.avatar else '' end as avatar,p.active,(select count(*) from movie_room_vote v where v.room=m.room and v.actor=m.actor) as voted from movie_room_member m join profile p on p.actor=m.actor where m.room=? order by m.joined,p.username",id);
         for(var participant:members)participant.put("isSelf",Objects.equals(participant.get("username"),db.queryForObject("select username from profile where actor=?",String.class,actor)));
         result.put("members",members);result.put("genre",r.get("genre"));result.put("genres",genres(r));result.put("type",r.get("media_type"));
+        if("voting".equals(r.get("status"))){
+            var proposals=db.queryForList("""
+                select f.id,f.status,f.genres,f.media_type,f.subscribed_only,p.name as proposer,
+                    (f.proposer=?) as mine,exists(select 1 from room_filter_approval a where a.proposal=f.id and a.actor=?) as agreed,
+                    (select count(*) from room_filter_approval a where a.proposal=f.id) as approvals
+                from room_filter_proposal f join profile p on p.actor=f.proposer where f.room=?
+                """,actor,actor,id);
+            if(!proposals.isEmpty()){
+                var proposal=proposals.getFirst();
+                proposal.put("genres",genres(proposal));
+                result.put("filterProposal",proposal);
+            }
+        }
         result.put("subscribedOnly",subscribedOnly(r));
         // Só a quantidade: a lista revelaria a outros participantes o que cada pessoa assina.
+        result.put("suggestionsExhausted",((Number)r.get("suggestion_page")).intValue()>499);
         result.put("providerCount",providers(id).size());
         var titles=db.queryForList("select snapshot from movie_room_title where room=? order by position",String.class,id);
         result.put("titles",titles.stream().map(s->{try{return mapper.readTree(s);}catch(Exception e){throw new IllegalStateException(e);}}).toList());

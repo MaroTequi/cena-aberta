@@ -89,7 +89,7 @@ public class Community {
         actors.lockActive(actor);
         validateTitle(id);
         if(input.containsSpoiler()==null || input.version()==null)fail(HttpStatus.BAD_REQUEST,"Informe o voto e a versão da resenha.");
-        String author=(String)Rows.one(db,"select actor from profile where username=? and active=true",ProfileFields.username(input.username())).get("actor");
+        String author=(String)Rows.one(db,"select actor from profile where username=? and active=true",ProfileFields.lookupUsername(input.username())).get("actor");
         if(author.equals(actor))fail(HttpStatus.FORBIDDEN,"Você só pode votar em resenhas de outras pessoas.");
         var review=Rows.one(db,"select version from library where actor=? and title=? and review is not null and evaluation_public and not hidden for update",author,id);
         if(!input.version().equals(review.get("version")))fail(HttpStatus.CONFLICT,"A resenha mudou. Atualize a página antes de votar.");
@@ -106,7 +106,7 @@ public class Community {
         if(input.version()==null||input.version()<0||input.reason()==null||!REPORT_REASONS.contains(input.reason())
             || ("other".equals(input.reason())&&details.isBlank()))
             fail(HttpStatus.BAD_REQUEST,"Escolha um motivo e descreva o problema ao selecionar Outro.");
-        String author=(String)Rows.one(db,"select actor from profile where username=? and active=true",ProfileFields.username(input.username())).get("actor");
+        String author=(String)Rows.one(db,"select actor from profile where username=? and active=true",ProfileFields.lookupUsername(input.username())).get("actor");
         if(author.equals(actor))fail(HttpStatus.FORBIDDEN,"Você só pode reportar resenhas de outras pessoas.");
         db.queryForList("select actor from profile where actor in (?,?) order by actor for update",actor,author);
         actors.requireActive(actor);
