@@ -17,6 +17,7 @@ const { resolveRoute, routes } = await import(pathToFileURL(join(root, "apps/web
 // Endpoints que de propósito NÃO passam pelo BFF.
 // Chave: "serviço MÉTODO /caminho", com o caminho exatamente como no Spring.
 const INTERNAL_ONLY = new Map([
+  ["social GET /accounts/reset/availability", "consultado pela rota dedicada /api/accounts/[purpose]"],
   ["catalog GET /health", "healthcheck do compose.alpha.yaml e scripts/smoke.mjs; sem chave interna"],
   ["social GET /health", "healthcheck do compose.alpha.yaml e scripts/smoke.mjs; sem chave interna"],
   ["catalog GET /chronology/{id}", "apps/web/lib/chronology.ts"],
