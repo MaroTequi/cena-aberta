@@ -113,3 +113,9 @@ De uma rede externa (celular fora do Wi-Fi, sem Tailscale):
 - O Cena Aberta guarda só o identificador da pessoa no Google (tabela `google_identity`) e o e-mail que já usa para a conta. Nenhum token do Google é armazenado.
 - Contas criadas pelo Google não têm senha conhecida; para usar e-mail e senha, a pessoa define uma em "Esqueci a senha".
 - Excluir a conta remove o vínculo; se a pessoa entrar de novo pelo Google, nasce uma conta nova.
+
+## Android
+
+Para cada assinatura usada nos testes ou na loja, cadastre um cliente OAuth Android no mesmo projeto Google do cliente web. Use o pacote `br.com.cenaaberta.mobile` e a impressão digital SHA-1 do certificado correspondente. Para testes locais, consulte `gradlew signingReport`; na Google Play, use o certificado de assinatura do app.
+
+O APK consulta `/api/mobile/google` no servidor do ambiente. A resposta expõe somente o ID público do cliente web. O servidor valida o token assinado pelo Google antes de aplicar as regras de convite e vínculo de conta. O teste requer um build Android com Google Play Services. O Expo Go não inclui esse módulo nativo.

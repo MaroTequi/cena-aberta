@@ -566,3 +566,18 @@
     grid-row: 1;
   }
 }
+
+.review-pages {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-block-start: 12px;
+}
+.review-pages button {
+  min-width: 36px;
+  min-height: 40px;
+}
+.review-pages button[aria-current="page"] {
+  outline: 2px solid var(--accent);
+  font-weight: bold;
+}

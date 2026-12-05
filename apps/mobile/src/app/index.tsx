@@ -171,11 +171,11 @@ export default function Onboarding() {
     } catch {
       /* Navigation also works when local storage is unavailable. */
     }
-    router.replace("/boas-vindas");
+    router.replace("/login");
   }
   if (real) return <Redirect href="/explorar" />;
   if (seen === null) return null;
-  if (seen) return <Redirect href="/boas-vindas" />;
+  if (seen) return <Redirect href="/login" />;
   return (
     <SafeAreaView style={[s.screen, { backgroundColor: colors.bg }]}>
       <Lights />

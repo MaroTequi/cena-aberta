@@ -1,3 +1,4 @@
+import { ReviewCarousel } from "./review-carousel";
 import { UiIcon } from "./ui-icons";
 import "server-only";
 import { ReviewReport } from "./review-report";
@@ -84,6 +85,10 @@ function ReviewStars({ rating }: { rating: number }) {
   );
 }
 
+function ReviewPages({ carousel, children }: { carousel: boolean; children: React.ReactNode[] }) {
+  return carousel ? <ReviewCarousel>{children}</ReviewCarousel> : <>{children}</>;
+}
+
 export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: string; linkToPage?: boolean }) {
   let entries: Entry[] | null;
   try {
@@ -103,47 +108,49 @@ export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: 
           <UiIcon name="review" /> Ainda não há resenhas públicas de obras lançadas neste mês.
         </p>
       ) : (
-        entries.map((item) => (
-          <article className="record monthly-review" key={JSON.stringify([item.title, item.username])}>
-            <Poster title={item.work} />
-            <div className="monthly-review-copy">
-              <h3>
-                {viewer ? <a href={"/obra/" + encodeURIComponent(item.title)}>{item.work.name}</a> : item.work.name}
-              </h3>
-              <div className="monthly-review-body">
-                <small className="monthly-review-author">
-                  <span className="monthly-review-person">
-                    <ProfileAvatar name={item.name} avatar={item.avatar} />
-                    <span>{item.name}</span>
-                  </span>
-                  {(item.rating != null || item.review_published_at) && (
-                    <span className="monthly-review-meta">
-                      {item.rating != null && <ReviewStars rating={item.rating} />}
-                      {item.review_published_at && (
-                        <time dateTime={item.review_published_at}>
-                          {reviewDate.format(new Date(item.review_published_at))}
-                        </time>
-                      )}
+        <ReviewPages carousel={!linkToPage}>
+          {entries.map((item) => (
+            <article className="record monthly-review" key={JSON.stringify([item.title, item.username])}>
+              <Poster title={item.work} />
+              <div className="monthly-review-copy">
+                <h3>
+                  {viewer ? <a href={"/obra/" + encodeURIComponent(item.title)}>{item.work.name}</a> : item.work.name}
+                </h3>
+                <div className="monthly-review-body">
+                  <small className="monthly-review-author">
+                    <span className="monthly-review-person">
+                      <ProfileAvatar name={item.name} avatar={item.avatar} />
+                      <span>{item.name}</span>
                     </span>
-                  )}
-                </small>
-                <div className="monthly-review-content">
-                  {item.spoiler ? (
-                    <details>
-                      <summary>Revelar spoiler</summary>
+                    {(item.rating != null || item.review_published_at) && (
+                      <span className="monthly-review-meta">
+                        {item.rating != null && <ReviewStars rating={item.rating} />}
+                        {item.review_published_at && (
+                          <time dateTime={item.review_published_at}>
+                            {reviewDate.format(new Date(item.review_published_at))}
+                          </time>
+                        )}
+                      </span>
+                    )}
+                  </small>
+                  <div className="monthly-review-content">
+                    {item.spoiler ? (
+                      <details>
+                        <summary>Revelar spoiler</summary>
+                        <div className="review-text">{item.review}</div>
+                      </details>
+                    ) : (
                       <div className="review-text">{item.review}</div>
-                    </details>
-                  ) : (
-                    <div className="review-text">{item.review}</div>
-                  )}
+                    )}
+                  </div>
                 </div>
+                {viewer && !item.own && (
+                  <ReviewReport key={item.version} title={item.title} username={item.username} version={item.version} />
+                )}
               </div>
-              {viewer && !item.own && (
-                <ReviewReport key={item.version} title={item.title} username={item.username} version={item.version} />
-              )}
-            </div>
-          </article>
-        ))
+            </article>
+          ))}
+        </ReviewPages>
       )}
     </section>
   );
