@@ -2,7 +2,7 @@ import { createPresenceTimer } from "../presence-timer";
 import { HolidayProvider, Lights, useHoliday } from "../holiday";
 import { ProfileContext, useProfileState } from "../profile";
 import { Footer } from "../footer";
-import { AppState, Image, View } from "react-native";
+import { AppState, Image, Pressable, Text, View } from "react-native";
 import { router, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { heartbeat, onlineAvailable, session } from "../data";
@@ -60,6 +60,7 @@ function Navigation() {
         <StatusBar style="light" />
         <Stack
           screenOptions={{
+            headerRight: () => real && !creatingProfile ? <Pressable accessibilityRole="button" accessibilityLabel="Notificações" hitSlop={10} onPress={() => router.push({ pathname: "/pagina-conta", params: { page: "Notificações" } })}><Text style={{fontSize:20}}>🔔</Text></Pressable> : null,
             headerTitle: () => <Image accessibilityLabel="Cena Aberta" source={require("../../assets/brand.png")} style={{ width: 149, height: 30, borderRadius: 5 }} />,
             headerStyle: { backgroundColor: colors.header },
             headerBackground: enabled

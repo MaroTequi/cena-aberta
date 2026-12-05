@@ -1,3 +1,4 @@
+import { NotificationsScreen } from "../notifications-screen";
 import { FriendsScreen } from "../friends-screen";
 import { HolidayOption } from "../holiday";
 import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
@@ -12,13 +13,14 @@ const pages = new Map([
   ["Painel ADM de feedback", "/admin/feedback"],
 ]);
 export default function Page() {
-  const { page } = useLocalSearchParams<{ page: string }>();
+  const { page, target } = useLocalSearchParams<{ page: string; target?: string }>();
   const focused = useIsFocused();
-  const path = pages.get(page);
+  const path = target && page === "Convite" ? "/salas?sala="+encodeURIComponent(target) : target && page === "Solicitação" ? "/?usuario="+encodeURIComponent(target) : pages.get(page);
   const feedbackOnly = page === "Enviar feedback";
   const adminOnly = page === "Painel ADM de feedback";
   const needsAccess = feedbackOnly || adminOnly;
   const access = useLoad(feedbackAccess, needsAccess && focused);
+  if (page === "Notificações") return <NotificationsScreen />;
   if (page === "Amigos") return <FriendsScreen />;
   if (!path || !origin)
     return (
