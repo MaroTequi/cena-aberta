@@ -1,3 +1,4 @@
+import { createPresenceTimer } from "../presence-timer";
 import { HolidayProvider, Lights, useHoliday } from "../holiday";
 import { ProfileContext, useProfileState } from "../profile";
 import { Footer } from "../footer";
@@ -32,20 +33,21 @@ function Navigation() {
       active = false;
     };
   }, []);
+  const profile = useProfileState(real);
+  const presenceEnabled = real && Boolean(profile.data?.username);
   useEffect(() => {
-    if (!real) return;
+    if (!presenceEnabled) return;
     function ping() {
       if (AppState.currentState === "active") void heartbeat().catch(() => {});
     }
-    ping();
-    const timer = setInterval(ping, 30_000);
-    const subscription = AppState.addEventListener("change", ping);
+    const setActive = createPresenceTimer(ping);
+    const subscription = AppState.addEventListener("change", state => setActive(state === "active"));
+    setActive(AppState.currentState === "active");
     return () => {
-      clearInterval(timer);
+      setActive(false);
       subscription.remove();
     };
-  }, [real]);
-  const profile = useProfileState(real);
+  }, [presenceEnabled]);
   const path = usePathname();
   const creatingProfile = real && !!profile.data && !profile.data.username;
   useEffect(() => {
