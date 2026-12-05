@@ -1,3 +1,4 @@
+import { GoogleLoginButton } from "../google-login-button";
 import { router, useFocusEffect } from "expo-router";
 import { AccessScreen, accessTextShadow } from "../access-screen";
 import { useHoliday } from "../holiday";
@@ -175,12 +176,26 @@ export default function Login() {
         >
           <Text style={s.buttonText}>{busy ? "Entrando…" : "Entrar"}</Text>
         </Pressable>
+        <GoogleLoginButton busy={busy || checkingRecovery} setBusy={setBusy} setError={setError} />
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={() => router.push("/cadastro")}
+          style={({ pressed }) => [
+            s.registerButton,
+            { backgroundColor: pressed ? colors.pressed : colors.panel, borderColor: colors.accent },
+          ]}
+        >
+          <Text style={[s.registerText, { color: colors.accent }]}>Criar conta</Text>
+        </Pressable>
       </View>
     </AccessScreen>
   );
 }
 
 const s = StyleSheet.create({
+  registerButton: { minHeight: 48, padding: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: 12 },
+  registerText: { fontSize: 16, fontWeight: "700" },
   intro: { gap: 12, paddingTop: 18 },
   accent: { backgroundColor: gold, width: 32, height: 4, borderRadius: 2 },
   form: {

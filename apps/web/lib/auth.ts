@@ -2,11 +2,13 @@ import { createHash } from "node:crypto";
 import type { NextAuthOptions } from "next-auth";
 import { encode, type JWTEncodeParams } from "next-auth/jwt";
 import Credentials from "next-auth/providers/credentials";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import Google from "next-auth/providers/google";
 import Keycloak from "next-auth/providers/keycloak";
 import { accountRequest } from "./accounts";
 import { googleEnabled, googleSignIn, type GoogleAccount } from "./google-login";
 
+const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 const issuer = process.env.OIDC_ISSUER;
 const sessionAge = 8 * 60 * 60;
 const rememberedSessionAge = 30 * 24 * 60 * 60;
@@ -67,6 +69,25 @@ export const authOptions: NextAuthOptions = {
           }),
           ...(googleLogin
             ? [
+                Credentials({
+                  id: "google-android",
+                  name: "Google no Android",
+                  credentials: { idToken: {} },
+                  async authorize(input) {
+                    if (!input?.idToken) return null;
+                    const { payload } = await jwtVerify(input.idToken, googleKeys, {
+                      algorithms: ["RS256"],
+                      issuer: ["accounts.google.com", "https://accounts.google.com"],
+                      audience: process.env.GOOGLE_CLIENT_ID!,
+                      requiredClaims: ["exp", "sub"],
+                    });
+                    const result = await googleSignIn({ email: payload.email, email_verified: payload.email_verified }, payload.sub!, body =>
+                      accountRequest("google", { method: "POST", body }));
+                    if (result === "/conta?erro=google-convite") throw new Error("google-convite");
+                    if (typeof result === "string") return null;
+                    return result;
+                  },
+                }),
                 Google({
                   clientId: process.env.GOOGLE_CLIENT_ID!,
                   clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
@@ -79,7 +100,7 @@ export const authOptions: NextAuthOptions = {
       : [],
   callbacks: {
     async signIn({ account, profile, user }) {
-      if (account?.provider === "email-account") return emailAccounts;
+      if (account?.provider === "email-account" || account?.provider === "google-android") return emailAccounts;
       if (account?.provider === "google") {
         if (!googleLogin) return false;
         const result = await googleSignIn(
@@ -124,7 +145,7 @@ export const authOptions: NextAuthOptions = {
           token.rememberMe = false;
           token.loginExpiresAt = Math.floor(Date.now() / 1000) + sessionAge;
         }
-      } else if (account?.provider === "email-account") {
+      } else if (account?.provider === "email-account" || account?.provider === "google-android") {
         const accountUser = user as { version?: number; rememberMe?: boolean };
         token.actor = user.id;
         token.accountVersion = accountUser.version;

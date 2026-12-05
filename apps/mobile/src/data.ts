@@ -1,3 +1,4 @@
+import { ApiConnectionError, googleCallbackError } from "./google-login-result";
 import { Platform } from "react-native";
 
 export const defaultSeries = "demo-mare-alta";
@@ -59,23 +60,25 @@ export async function detail(id: string): Promise<Title> {
 }
 const alphaOrigin = "https://cena-aberta-alpha.tail79e9bd.ts.net";
 const configuredOrigin = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/$/, "");
-export const origin = configuredOrigin?.startsWith("https://") ? configuredOrigin : alphaOrigin;
+const localPreview = __DEV__ && /^http:\/\/127\.0\.0\.1:\d+$/.test(configuredOrigin ?? "");
+export const origin = (localPreview || configuredOrigin?.startsWith("https://")) && configuredOrigin ? configuredOrigin : alphaOrigin;
 export const onlineAvailable = Boolean(
   origin &&
-  /^https:\/\//.test(origin) &&
+  (localPreview || /^https:\/\//.test(origin)) &&
   (Platform.OS !== "web" ||
     (typeof location !== "undefined" && location.origin === origin)),
 );
 export type Item = { number: number; name: string; summary?: string };
-async function request(path: string, options: RequestInit = {}) {
+export async function request(path: string, options: RequestInit = {}) {
   if (!onlineAvailable) throw Error("Abra o Cena Aberta pelo endereço da alpha para entrar.");
   const response = await fetch(origin + path, {
     credentials: "include",
     ...options,
-  }).catch(() => { throw Error("Não foi possível alcançar o servidor do Cena Aberta. Tente novamente em instantes."); });
+  }).catch(() => { throw new ApiConnectionError(); });
   if (!response.ok) {
     if (response.status === 401 && path === "/api/auth/callback/email-account") throw Error("Confira o e-mail e a senha.");
     const error = await response.json().catch(() => ({}));
+    if (response.status === 401 && path === "/api/auth/callback/google-android") throw googleCallbackError(error);
     throw Error(error.message || "Não foi possível acessar a conta.");
   }
   return response;
@@ -122,6 +125,19 @@ export async function login(email: string, password: string) {
     !(await session())
   )
     throw Error("Confira o e-mail e a senha.");
+}
+export async function loginGoogleAndroid(clientId: string) {
+  const { GoogleSignin, isSuccessResponse } = await import("@react-native-google-signin/google-signin");
+  GoogleSignin.configure({ webClientId: clientId });
+  await GoogleSignin.hasPlayServices();
+  // Cada login explícito permite escolher a conta, inclusive após reabrir o APK.
+  await GoogleSignin.signOut();
+  const result = await GoogleSignin.signIn();
+  if (!isSuccessResponse(result)) return false;
+  if (!result.data.idToken) throw Error("O Google não confirmou a conta.");
+  await authForm("callback/google-android", { idToken: result.data.idToken });
+  if (!(await session())) throw Error("Não foi possível entrar com essa conta Google.");
+  return true;
 }
 export async function logout() {
   await authForm("signout", {});
