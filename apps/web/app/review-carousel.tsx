@@ -23,13 +23,16 @@ export function ReviewCarousel({ children }: { children: ReactNode[] }) {
     <div aria-label="Resenhas do mês" role="region" aria-roledescription="carrossel">
       <div
         style={{ touchAction: "pan-y pinch-zoom" }}
-        onPointerDown={event => {
-          start.current = event.isPrimary && event.pointerType !== "mouse"
-            ? { x: event.clientX, y: event.clientY, id: event.pointerId }
-            : null;
+        onPointerDown={(event) => {
+          start.current =
+            event.isPrimary && event.pointerType !== "mouse"
+              ? { x: event.clientX, y: event.clientY, id: event.pointerId }
+              : null;
         }}
-        onPointerCancel={() => { start.current = null; }}
-        onPointerUp={event => {
+        onPointerCancel={() => {
+          start.current = null;
+        }}
+        onPointerUp={(event) => {
           const origin = start.current;
           start.current = null;
           if (!origin || origin.id !== event.pointerId) return;
@@ -47,8 +50,13 @@ export function ReviewCarousel({ children }: { children: ReactNode[] }) {
           {Array.from({ length: lastIndicator - firstIndicator + 1 }, (_, index) => {
             const page = firstIndicator + index;
             return (
-              <button type="button" key={page} aria-label={`Página ${page + 1} de ${last + 1}`}
-                aria-current={page === current ? "page" : undefined} onClick={() => select(page)}>
+              <button
+                type="button"
+                key={page}
+                aria-label={`Página ${page + 1} de ${last + 1}`}
+                aria-current={page === current ? "page" : undefined}
+                onClick={() => select(page)}
+              >
                 {page + 1}
               </button>
             );

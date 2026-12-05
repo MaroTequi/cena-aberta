@@ -81,8 +81,11 @@ export const authOptions: NextAuthOptions = {
                       audience: process.env.GOOGLE_CLIENT_ID!,
                       requiredClaims: ["exp", "sub"],
                     });
-                    const result = await googleSignIn({ email: payload.email, email_verified: payload.email_verified }, payload.sub!, body =>
-                      accountRequest("google", { method: "POST", body }));
+                    const result = await googleSignIn(
+                      { email: payload.email, email_verified: payload.email_verified },
+                      payload.sub!,
+                      (body) => accountRequest("google", { method: "POST", body }),
+                    );
                     if (result === "/conta?erro=google-convite") throw new Error("google-convite");
                     if (typeof result === "string") return null;
                     return result;
