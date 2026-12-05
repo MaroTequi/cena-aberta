@@ -1,3 +1,4 @@
+import { ReviewCarousel } from "./review-carousel";
 import { UiIcon } from "./ui-icons";
 import "server-only";
 import { ReviewReport } from "./review-report";
@@ -84,6 +85,10 @@ function ReviewStars({ rating }: { rating: number }) {
   );
 }
 
+function ReviewPages({ carousel, children }: { carousel: boolean; children: React.ReactNode[] }) {
+  return carousel ? <ReviewCarousel>{children}</ReviewCarousel> : <>{children}</>;
+}
+
 export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: string; linkToPage?: boolean }) {
   let entries: Entry[] | null;
   try {
@@ -103,7 +108,7 @@ export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: 
           <UiIcon name="review" /> Ainda não há resenhas públicas de obras lançadas neste mês.
         </p>
       ) : (
-        entries.map((item) => (
+        <ReviewPages carousel={!linkToPage}>{entries.map((item) => (
           <article className="record monthly-review" key={JSON.stringify([item.title, item.username])}>
             <Poster title={item.work} />
             <div className="monthly-review-copy">
@@ -143,7 +148,7 @@ export async function MonthlyReviews({ viewer, linkToPage = false }: { viewer?: 
               )}
             </div>
           </article>
-        ))
+        ))}</ReviewPages>
       )}
     </section>
   );
